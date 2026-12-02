@@ -1,7 +1,7 @@
 import React, { useMemo, useState, useCallback, useRef, useEffect } from 'react';
 import { PortfolioSnapshot, Currency } from '../types';
 import { isBaseType, getCategoryName, DEFAULT_CATEGORIES } from '../types/category';
-import { createChart, IChartApi, ISeriesApi, LineSeries, CandlestickSeries, HistogramSeries, LineStyle, ColorType, CrosshairMode, TickMarkType, AutoscaleInfo } from 'lightweight-charts';
+import { createChart, IChartApi, ISeriesApi, LineSeries, CandlestickSeries, HistogramSeries, LineStyle, ColorType, CrosshairMode, TickMarkType } from 'lightweight-charts';
 import { CircleAlert, Maximize2 } from 'lucide-react';
 import { useHistoricalPriceData } from '../hooks/useHistoricalPriceData';
 import { calculateSMA } from '../utils/maCalculations';
@@ -129,7 +129,6 @@ const AssetTrendChart: React.FC<AssetTrendChartProps> = ({
   const volumeSeriesRef = useRef<ISeriesApi<'Histogram'> | null>(null);
   const maSeriesRefs = useRef<Map<number, ISeriesApi<'Line'>>>(new Map());
   const purchaseLineRef = useRef<ReturnType<ISeriesApi<'Line'>['createPriceLine']> | null>(null);
-  const displayPurchasePriceRef = useRef<number | null>(null);
   const hasInitializedRangeRef = useRef<string | null>(null);
 
   const isCash = categoryId ? isBaseType(categoryId, 'CASH') : false;
@@ -166,7 +165,7 @@ const AssetTrendChart: React.FC<AssetTrendChartProps> = ({
 
   const useHistoricalData = hasMASupport && !!historicalPrices && Object.keys(historicalPrices).length > 0;
 
-  const lastBarDate = useMemo(() => historicalPrices
+  const lastHistoricalDate = useMemo(() => historicalPrices
     ? Object.keys(historicalPrices).reduce((last, date) => date > last ? date : last, '')
     : '', [historicalPrices]);
 
@@ -185,6 +184,10 @@ const AssetTrendChart: React.FC<AssetTrendChartProps> = ({
   // 표시 통화 결정
   const displayCurrency = showInKRW ? Currency.KRW : currency;
   const applyKRW = showInKRW && currency !== Currency.KRW;
+  const displayQuotePrice = applyKRW ? currentPrice * exchangeRate : currentPrice;
+  const quotePriceText = Number.isFinite(displayQuotePrice) && displayQuotePrice > 0
+    ? formatPrice(displayQuotePrice, displayCurrency, false)
+    : '미확인';
 
   // --- 데이터 준비 ---
 
@@ -202,9 +205,8 @@ const AssetTrendChart: React.FC<AssetTrendChartProps> = ({
       // 실제 시세 거래일이 마지막 종가와 같거나 더 최근일 때만 표시한다.
       const last = points[points.length - 1];
       if (currentPrice > 0 && quoteDate && last && quoteDate >= last.time) {
-        const value = applyKRW ? currentPrice * exchangeRate : currentPrice;
-        if (last.time === quoteDate) last.value = value;
-        else points.push({ time: quoteDate, value });
+        if (last.time === quoteDate) last.value = displayQuotePrice;
+        else points.push({ time: quoteDate, value: displayQuotePrice });
       }
 
       return points;
@@ -252,7 +254,7 @@ const AssetTrendChart: React.FC<AssetTrendChartProps> = ({
     }
 
     return points;
-  }, [useHistoricalData, historicalPrices, history, assetId, currentQuantity, currentPrice, currency, exchangeRate, showInKRW, applyKRW, quoteDate]);
+  }, [useHistoricalData, historicalPrices, history, assetId, currentQuantity, currentPrice, currency, exchangeRate, showInKRW, applyKRW, quoteDate, displayQuotePrice]);
 
   // 캔들(OHLC) 데이터 — open/high/low 모두 수신된 경우에만 생성 (미수신 시 빈 배열 → 라인 폴백)
   const candleData = useMemo<CandlePoint[]>(() => {
@@ -273,6 +275,13 @@ const AssetTrendChart: React.FC<AssetTrendChartProps> = ({
 
   const canShowCandle = candleData.length > 0;
   const effectiveChartType: ChartType = chartType === 'candle' && canShowCandle ? 'candle' : 'line';
+  const lastCandle = effectiveChartType === 'candle' ? candleData[candleData.length - 1] : undefined;
+  const lastBarDate = lastCandle?.time ?? lastHistoricalDate;
+  const lastHistoricalClose = historicalPrices?.[lastHistoricalDate];
+  const lastBarClose = lastCandle?.close ?? (lastHistoricalClose === undefined
+    ? undefined
+    : applyKRW ? lastHistoricalClose * exchangeRate : lastHistoricalClose);
+  const lastBarPriceText = lastBarClose === undefined ? '미확인' : formatPrice(lastBarClose, displayCurrency, false);
 
   // 거래량 데이터 (캔들 방향에 맞춘 색상 — OHLC 미수신 시 중립색)
   const volumeData = useMemo(() => {
@@ -327,9 +336,6 @@ const AssetTrendChart: React.FC<AssetTrendChartProps> = ({
     }
     return purchasePrice;
   }, [purchasePrice, showInKRW, currency, exchangeRate]);
-
-  // ref를 통해 autoscaleInfoProvider가 최신 값 참조
-  displayPurchasePriceRef.current = displayPurchasePrice;
 
   // 선택 기간에 해당하는 visible range (데이터 전체는 차트에 로드, 초기 뷰만 제한)
   const visibleRange = useMemo(() => {
@@ -424,20 +430,6 @@ const AssetTrendChart: React.FC<AssetTrendChartProps> = ({
       minMove: displayCurrency === Currency.KRW ? 1 : 0.01,
     };
 
-    // 매수평균선을 Y축 범위에 포함시키는 autoscale provider (라인/캔들 공통)
-    const autoscaleInfoProvider = (baseImpl: () => AutoscaleInfo | null): AutoscaleInfo | null => {
-      const baseInfo = baseImpl();
-      const pp = displayPurchasePriceRef.current;
-      if (pp == null || !baseInfo || !baseInfo.priceRange) return baseInfo;
-      return {
-        ...baseInfo,
-        priceRange: {
-          minValue: Math.min(baseInfo.priceRange.minValue, pp),
-          maxValue: Math.max(baseInfo.priceRange.maxValue, pp),
-        },
-      };
-    };
-
     // 가격 시리즈 (라인 또는 캔들)
     let priceSeries: ISeriesApi<'Line'> | ISeriesApi<'Candlestick'>;
     if (effectiveChartType === 'candle') {
@@ -449,7 +441,6 @@ const AssetTrendChart: React.FC<AssetTrendChartProps> = ({
         wickUpColor: CANDLE_UP_COLOR,
         wickDownColor: CANDLE_DOWN_COLOR,
         priceFormat,
-        autoscaleInfoProvider,
       });
     } else {
       priceSeries = chart.addSeries(LineSeries, {
@@ -457,7 +448,6 @@ const AssetTrendChart: React.FC<AssetTrendChartProps> = ({
         lineWidth: 2,
         crosshairMarkerRadius: 5,
         priceFormat,
-        autoscaleInfoProvider,
       });
     }
     priceSeriesRef.current = priceSeries;
@@ -483,6 +473,8 @@ const AssetTrendChart: React.FC<AssetTrendChartProps> = ({
         crosshairMarkerVisible: false,
         priceLineVisible: false,
         lastValueVisible: false,
+        // 가격과 축을 공유하되 보이는 주가의 자동 범위에는 영향을 주지 않는다.
+        autoscaleInfoProvider: () => null,
       });
       newMaSeriesMap.set(config.period, maSeries);
     }
@@ -601,8 +593,7 @@ const AssetTrendChart: React.FC<AssetTrendChartProps> = ({
         color: '#FFD700',
         lineWidth: 1,
         lineStyle: LineStyle.Dashed,
-        axisLabelVisible: true,
-        title: '매수평균',
+        axisLabelVisible: false,
       });
     }
 
@@ -658,7 +649,8 @@ const AssetTrendChart: React.FC<AssetTrendChartProps> = ({
 
       {hasMASupport && (
         <div className="flex flex-wrap items-center gap-2 px-3 pb-1 text-xs text-gray-400">
-          <span>표 시세 기준일 {quoteDate ?? '미확인'} · 차트 마지막 봉 {lastBarDate || '미확인'}</span>
+          <span>표 현재가 {quotePriceText}{quoteDate ? ` (${quoteDate})` : ' (거래일 미확인)'}</span>
+          <span>마지막 일봉 종가 {lastBarPriceText}{lastBarDate && ` (${lastBarDate})`}</span>
           {quoteDate && lastBarDate && quoteDate !== lastBarDate && <span className="text-warning">거래일 다름</span>}
           <button type="button" disabled={maLoading} onClick={refresh} className="focus-ring rounded px-2 py-1 text-primary-light">
             {maLoading ? '차트 조회 중' : '차트 다시 조회'}
@@ -714,9 +706,9 @@ const AssetTrendChart: React.FC<AssetTrendChartProps> = ({
           {maLoading && <span className="text-xs text-gray-500 ml-1">불러오는 중...</span>}
           {maError && !maLoading && <span className="text-xs text-danger ml-1 inline-flex items-center gap-1"><CircleAlert className="h-3 w-3" aria-hidden="true" />{maError}</span>}
           {/* 범례 */}
-          <div className="flex items-center gap-2 ml-auto">
+          <div className="flex items-center flex-wrap gap-2 ml-auto">
             <span className="flex items-center gap-1 text-xs text-gray-300">
-              <span className="inline-block w-3 h-0.5 rounded" style={{ backgroundColor: '#818CF8' }} />현재가
+              <span className="inline-block w-3 h-0.5 rounded" style={{ backgroundColor: '#818CF8' }} />주가
             </span>
             {enabledConfigs.map(config => (
               <span key={config.id} className="flex items-center gap-1 text-xs text-gray-300">
@@ -725,7 +717,8 @@ const AssetTrendChart: React.FC<AssetTrendChartProps> = ({
             ))}
             {displayPurchasePrice != null && (
               <span className="flex items-center gap-1 text-xs text-gray-300">
-                <span className="inline-block w-3 h-0.5 rounded border-t border-dashed" style={{ borderColor: '#FFD700' }} />매수평균
+                <span className="inline-block w-3 h-0.5 rounded border-t border-dashed" style={{ borderColor: '#FFD700' }} />
+                매수평균 {formatPrice(displayPurchasePrice, displayCurrency, false)}
               </span>
             )}
           </div>
