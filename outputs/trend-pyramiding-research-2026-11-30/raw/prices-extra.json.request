@@ -1,0 +1,21 @@
+{
+  "url": "https://asset-manager-887842923289.asia-northeast3.run.app/history",
+  "request": {
+    "tickers": [
+      "BA",
+      "DOW",
+      "OTIS",
+      "CARR",
+      "GEHC",
+      "GEV",
+      "KVUE",
+      "WBD",
+      "SOLV",
+      "SW",
+      "Q"
+    ],
+    "start_date": "2014-01-01",
+    "end_date": "2026-11-28"
+  },
+  "error": ""
+}

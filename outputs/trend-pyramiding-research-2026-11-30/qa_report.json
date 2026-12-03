@@ -1,0 +1,39 @@
+{
+  "status": "passed",
+  "raw_files_hash_verified": 335,
+  "normalized_files_hash_verified": 15,
+  "duplicate_daily_bars": 0,
+  "invalid_ohlc_in_daily_output": 0,
+  "portfolio_symbols_with_252_bars": 81,
+  "portfolio_symbols_with_252_positive_volume_bars": 81,
+  "current_candidates_with_252_positive_volume_bars": 14,
+  "current_candidates_without_252_positive_volume_bars": [
+    "KRX-GOLD"
+  ],
+  "5m_distinct_ny_calendar_dates": {
+    "ES=F": 25,
+    "NVDA": 22,
+    "QQQ": 22,
+    "SPY": 22
+  },
+  "sec_8k_results_filings": 1921,
+  "sec_fact_rows_with_date_only": 0,
+  "sec_price_symbols": 38,
+  "corporate_action_types": {
+    "splits": 27,
+    "dividends": 2168
+  },
+  "official_fx_reference_difference": {
+    "USDKRW": {
+      "paired_days": 2503,
+      "median_absolute_rate_difference_pct": 0.1789,
+      "over_0_5_pct_days": 359
+    },
+    "USDJPY": {
+      "paired_days": 2657,
+      "median_absolute_rate_difference_pct": 0.1507,
+      "over_0_5_pct_days": 366
+    }
+  },
+  "ai_release_and_survey_markers": 8
+}

@@ -1,0 +1,16 @@
+{
+  "error": "",
+  "request": {
+    "end_date": "2026-11-28",
+    "tickers": [
+      "8001.T",
+      "8002.T",
+      "8031.T",
+      "8058.T",
+      "AMZN",
+      "AVGO"
+    ],
+    "start_date": "2014-01-01"
+  },
+  "url": "https://asset-manager-887842923289.asia-northeast3.run.app/history"
+}

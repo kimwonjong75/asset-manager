@@ -1,0 +1,5 @@
+{
+  "BOARD-USDKRW.html": "https://www.federalreserve.gov/releases/h10/hist/dat00_ko.htm",
+  "BOARD-USDJPY.html": "https://www.federalreserve.gov/releases/h10/hist/dat00_ja.htm",
+  "YH-WBD-check.json": "https://query2.finance.yahoo.com/v8/finance/chart/WBD?period1=1388534400&period2=1795824000&interval=1d&events=div%2Csplits%2CcapitalGains&includeAdjustedClose=true"
+}

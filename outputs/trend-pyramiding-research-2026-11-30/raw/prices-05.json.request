@@ -1,0 +1,16 @@
+{
+  "error": "",
+  "request": {
+    "end_date": "2026-11-28",
+    "tickers": [
+      "145270",
+      "146320",
+      "160580",
+      "163280",
+      "191420",
+      "241180"
+    ],
+    "start_date": "2014-01-01"
+  },
+  "url": "https://asset-manager-887842923289.asia-northeast3.run.app/history"
+}

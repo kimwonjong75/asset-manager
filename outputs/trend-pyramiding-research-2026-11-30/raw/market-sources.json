@@ -1,0 +1,9 @@
+{
+  "CBOE-VXN.csv": "https://cdn.cboe.com/api/global/us_indices/daily_prices/VXN_History.csv",
+  "FED-US10Y.csv": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=DGS10&cosd=2014-01-01&coed=2026-11-27",
+  "CBOE-VIX.csv": "https://cdn.cboe.com/api/global/us_indices/daily_prices/VIX_History.csv",
+  "FED-VIX.csv": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=VIXCLS&cosd=2014-01-01&coed=2026-11-27",
+  "FED-USDJPY.csv": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=DEXJPUS&cosd=2014-01-01&coed=2026-11-27",
+  "DIA-2014-shareholders.html": "https://www.sec.gov/Archives/edgar/data/1041130/000119312514456559/d829425dn30d.htm",
+  "FED-USDKRW.csv": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=DEXKOUS&cosd=2014-01-01&coed=2026-11-27"
+}

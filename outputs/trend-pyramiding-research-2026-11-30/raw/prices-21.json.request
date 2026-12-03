@@ -1,0 +1,14 @@
+{
+  "error": "",
+  "request": {
+    "end_date": "2026-11-28",
+    "tickers": [
+      "WMT",
+      "XLE",
+      "XLK",
+      "XOM"
+    ],
+    "start_date": "2014-01-01"
+  },
+  "url": "https://asset-manager-887842923289.asia-northeast3.run.app/history"
+}

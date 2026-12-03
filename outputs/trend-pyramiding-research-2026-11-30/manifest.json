@@ -1,0 +1,1821 @@
+{
+  "created_as_of_korea": "2026-11-30",
+  "daily_inclusive_window": [
+    "2014-01-01",
+    "2026-11-27"
+  ],
+  "ai_window_marker": "2022-11-30",
+  "counts": {
+    "daily_bars": 358101,
+    "fed_fx_observations": 6442,
+    "adjusted_bars": 148721,
+    "corporate_actions": 2195,
+    "five_minute_bars": 10235,
+    "coverage_rows": 143,
+    "qa_issue_rows": 27,
+    "fixed_2014_dow_members": 30,
+    "market_sessions": 3246,
+    "sec_issuers": 43,
+    "sec_events": 3860,
+    "sec_fundamentals": 21175,
+    "sec_coverage_issues": 1,
+    "fomc_events": 212
+  },
+  "archive_portfolio_list_size": 83,
+  "archive_portfolio_priced_count": 83,
+  "latest_candidate_panel_size": 15,
+  "latest_candidate_priced_count": 15,
+  "symbols_requested_from_app": 141,
+  "symbols_valid_in_daily_panel": 141,
+  "price_source_errors": {
+    "UTX": "404 Client Error: Not Found for url: https://query2.finance.yahoo.com/v8/finance/chart/UTX?period1=1388534400&period2=1795824000&interval=1d&includeAdjustedClose=true",
+    "WBD": "no valid bars"
+  },
+  "daily_yahoo_reference_symbols": 48,
+  "sec_cik_count": 43,
+  "source_crosschecks": {
+    "daily_close_comparisons": 155216,
+    "close_differences_over_0_5_pct": 15,
+    "official_cboe_against_app": [
+      {
+        "symbol": "VIX",
+        "reference_close_overlap_rows": 3249,
+        "reference_close_diff_over_0_5pct_rows": 7
+      },
+      {
+        "symbol": "VXN",
+        "reference_close_overlap_rows": 3246,
+        "reference_close_diff_over_0_5pct_rows": 8
+      }
+    ]
+  },
+  "intraday_coverage": {
+    "ES=F": {
+      "bars": 5254,
+      "first_new_york_date": "2026-10-29",
+      "last_new_york_date": "2026-11-27"
+    },
+    "NVDA": {
+      "bars": 1661,
+      "first_new_york_date": "2026-10-28",
+      "last_new_york_date": "2026-11-27"
+    },
+    "QQQ": {
+      "bars": 1661,
+      "first_new_york_date": "2026-10-28",
+      "last_new_york_date": "2026-11-27"
+    },
+    "SPY": {
+      "bars": 1659,
+      "first_new_york_date": "2026-10-28",
+      "last_new_york_date": "2026-11-27"
+    }
+  },
+  "fomc_event_types": {
+    "statement": 109,
+    "minutes": 103
+  },
+  "fed_fx_last_dates": {
+    "USDKRW": "2026-11-20",
+    "USDJPY": "2026-11-20"
+  },
+  "raw_artifacts": [
+    {
+      "path": "raw/BOARD-USDJPY.html",
+      "sha256": "065d6273e6a6655f8652228acf57cfba06ced19a115613cc01782ecbe576cc7c",
+      "source": "https://www.federalreserve.gov/releases/h10/hist/dat00_ja.htm"
+    },
+    {
+      "path": "raw/BOARD-USDKRW.html",
+      "sha256": "b3cf7b2f918a176c40f10702b71efee0735e4682fdb1aef26fc55b9d31868e07",
+      "source": "https://www.federalreserve.gov/releases/h10/hist/dat00_ko.htm"
+    },
+    {
+      "path": "raw/CBOE-VIX.csv",
+      "sha256": "3b4f25311a8a1f67425b215616a0ee096e0751157c20527b23210df8ca304055",
+      "source": "https://cdn.cboe.com/api/global/us_indices/daily_prices/VIX_History.csv"
+    },
+    {
+      "path": "raw/CBOE-VXN.csv",
+      "sha256": "e344df8071cdcedcf5c6d22cd6027caf91b5aa915d89494e286b5c34348470ab",
+      "source": "https://cdn.cboe.com/api/global/us_indices/daily_prices/VXN_History.csv"
+    },
+    {
+      "path": "raw/DIA-2014-shareholders.pdf",
+      "sha256": "a5be871e62322df619070faf0fbed9aa8157db1aaf21ef6b3f01a2cdc98b34bc",
+      "source": "https://links.sgx.com/1.0.0/corporate-announcements/6YZ9LCNW9JR3204V/368478_DIA%20-%202014%2010%2031%20Annual%20Report.PDF"
+    },
+    {
+      "path": "raw/FOMC-2014.html",
+      "sha256": "d21b42c5c802ed8868b185dffd96e952b4e5ab7cbabe806d85174fc6ae538a66",
+      "source": "https://www.federalreserve.gov/monetarypolicy/fomchistorical2014.htm"
+    },
+    {
+      "path": "raw/FOMC-2015.html",
+      "sha256": "f7306e455e2f516509e46f5eb62aeb4a75181bb04c8641771802215c4a8c6129",
+      "source": "https://www.federalreserve.gov/monetarypolicy/fomchistorical2015.htm"
+    },
+    {
+      "path": "raw/FOMC-2016.html",
+      "sha256": "8655999aa6220131f041bddda9a0d8edb397703f67eee28f7ec11a55615470de",
+      "source": "https://www.federalreserve.gov/monetarypolicy/fomchistorical2016.htm"
+    },
+    {
+      "path": "raw/FOMC-2017.html",
+      "sha256": "96839e6f33fe0a72e97d6658f3f1326b9280248c1473553f21c833e6ec719c6e",
+      "source": "https://www.federalreserve.gov/monetarypolicy/fomchistorical2017.htm"
+    },
+    {
+      "path": "raw/FOMC-2018.html",
+      "sha256": "65bc9309305a74f58502556e0bd57004049814a3c09149f8a66383e9cba0392b",
+      "source": "https://www.federalreserve.gov/monetarypolicy/fomchistorical2018.htm"
+    },
+    {
+      "path": "raw/FOMC-2019.html",
+      "sha256": "5faf0a81080206a037fc7879055ef3b0c20bf3121ffe9e388c69dca848c40b97",
+      "source": "https://www.federalreserve.gov/monetarypolicy/fomchistorical2019.htm"
+    },
+    {
+      "path": "raw/FOMC-2020.html",
+      "sha256": "6986004a9508186ca3b586aefc0bad408b29766c573eb9d69a1010ee52fdd54f",
+      "source": "https://www.federalreserve.gov/monetarypolicy/fomchistorical2020.htm"
+    },
+    {
+      "path": "raw/FOMC-latest.html",
+      "sha256": "6ec2f425d72ba1c451992f5797c38e5fc37e3abd28cfe16c4cbd6fbee8ccc4c6",
+      "source": "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm"
+    },
+    {
+      "path": "raw/market-sources.json",
+      "sha256": "f5818b4f35709645be07f9ad24b47c97c93ffa447fc2bf3e9b3657dfdf4f8cb1",
+      "source": null
+    },
+    {
+      "path": "raw/prices-00.json",
+      "sha256": "929f31ee8db7907d1648580a83a9574e7581e9a25b15971ae5a738bfb153d7d7",
+      "source": "https://asset-manager-887842923289.asia-northeast3.run.app/history"
+    },
+    {
+      "path": "raw/prices-00.json.request",
+      "sha256": "8d9c520c3b5b93c5017884c6e4a3f2c8eba2e2564cb6f60e52a51a88a702ee73",
+      "source": null
+    },
+    {
+      "path": "raw/prices-01.json",
+      "sha256": "d075f867b820e8330cd4c32681b4e0e2389131609f572c7142a34c5e5b869703",
+      "source": "https://asset-manager-887842923289.asia-northeast3.run.app/history"
+    },
+    {
+      "path": "raw/prices-01.json.request",
+      "sha256": "679148b8701606b4d1b76f8f66024fb86eb98e2d8c85cbb68f69e6d9b1f9cf2a",
+      "source": null
+    },
+    {
+      "path": "raw/prices-02.json",
+      "sha256": "6b29c3eb5158eaa822016a8855e93080eb11e27d02f1307bb8f419abbe2ee1cb",
+      "source": "https://asset-manager-887842923289.asia-northeast3.run.app/history"
+    },
+    {
+      "path": "raw/prices-02.json.request",
+      "sha256": "72381d307502fcc2bdae6e3ddc2fce780b2cc82218cf7129c5104eb76d800da1",
+      "source": null
+    },
+    {
+      "path": "raw/prices-03.json",
+      "sha256": "d799c5abc0acac884e2cde4271f6e037d7188a568905732f66c494c4754a3126",
+      "source": "https://asset-manager-887842923289.asia-northeast3.run.app/history"
+    },
+    {
+      "path": "raw/prices-03.json.request",
+      "sha256": "d8d5e40b8562d383693d9d09e8a65979bd96d4148b28d705edda9046637ff365",
+      "source": null
+    },
+    {
+      "path": "raw/prices-04.json",
+      "sha256": "2cff918bfe2ecccab08b8e248cec2978b36d32012e7c3c386ab01cd5fcb518c8",
+      "source": "https://asset-manager-887842923289.asia-northeast3.run.app/history"
+    },
+    {
+      "path": "raw/prices-04.json.request",
+      "sha256": "ed99c624f9f143bad4a030b3bad2d60435f0f8ca30c67386728a7c76abe3c750",
+      "source": null
+    },
+    {
+      "path": "raw/prices-05.json",
+      "sha256": "c1ebce76c25576f9a88e7f6d68c139ea707e48aba39f6bb3affc5776f6da615a",
+      "source": "https://asset-manager-887842923289.asia-northeast3.run.app/history"
+    },
+    {
+      "path": "raw/prices-05.json.request",
+      "sha256": "0b082c3023d9761d3c59b89b1f9a711bb2a7705e080dc2bbcf75b2dd3d9dbb21",
+      "source": null
+    },
+    {
+      "path": "raw/prices-06.json",
+      "sha256": "0709094d59faf89c05b0798881eda8797322edab09e7d8cfacde86c8608c9347",
+      "source": "https://asset-manager-887842923289.asia-northeast3.run.app/history"
+    },
+    {
+      "path": "raw/prices-06.json.request",
+      "sha256": "0d810a2d363bd3ad5c289594f6123c495b0e9d8702140f5368240ffc53f90103",
+      "source": null
+    },
+    {
+      "path": "raw/prices-07.json",
+      "sha256": "1b7dad2236e0e8d3bfda21dbf1137fa15f06ec14088543b4ea2017c1be3a7618",
+      "source": "https://asset-manager-887842923289.asia-northeast3.run.app/history"
+    },
+    {
+      "path": "raw/prices-07.json.request",
+      "sha256": "d5e6f47374662dbb7a7951c4ad45320e89fb1e9ee99ff0dc8e42ec77c0088e44",
+      "source": null
+    },
+    {
+      "path": "raw/prices-08.json",
+      "sha256": "b71dacfb7bbbeef57a415aae16ad6b42021d3db6d1e27727b8c0901f3d223d1f",
+      "source": "https://asset-manager-887842923289.asia-northeast3.run.app/history"
+    },
+    {
+      "path": "raw/prices-08.json.request",
+      "sha256": "fe11c68753460182b054a2978fece618a47a05ca3b2c3c65f31bb8a0b76a5f70",
+      "source": null
+    },
+    {
+      "path": "raw/prices-09.json",
+      "sha256": "751294229e9eb0eb0577c86013431b2d346ccff5cdec2495dbdd4273aebd5841",
+      "source": "https://asset-manager-887842923289.asia-northeast3.run.app/history"
+    },
+    {
+      "path": "raw/prices-09.json.request",
+      "sha256": "25066b2139cc768860ca3e180489ee144f838ac9da6aafe352b710b2f3e40a25",
+      "source": null
+    },
+    {
+      "path": "raw/prices-10.json",
+      "sha256": "5a6a494eb0bad27c477ddb510a3106694d50131cacfd6add345923141a3ee036",
+      "source": "https://asset-manager-887842923289.asia-northeast3.run.app/history"
+    },
+    {
+      "path": "raw/prices-10.json.request",
+      "sha256": "c7851b660b7e4c2190212d82c72b55125f2a80bb38daee7d37a2308c261dc363",
+      "source": null
+    },
+    {
+      "path": "raw/prices-11.json",
+      "sha256": "57a7df225d1733abd3d53470ba375da1fb26395032487e70328866ef652c6168",
+      "source": "https://asset-manager-887842923289.asia-northeast3.run.app/history"
+    },
+    {
+      "path": "raw/prices-11.json.request",
+      "sha256": "1bc33f11d1869d8e0c9cf5859b5c246ca1edd6d860ab243b3277aa33f1c75547",
+      "source": null
+    },
+    {
+      "path": "raw/prices-12.json",
+      "sha256": "b9b0b1675c03d4e1b0166d5683866e46d43d9d9548d2996be008d2a8e07ddcbc",
+      "source": "https://asset-manager-887842923289.asia-northeast3.run.app/history"
+    },
+    {
+      "path": "raw/prices-12.json.request",
+      "sha256": "b04cf6a7e5f0b87140c14230384f8ba1b0383c18b7d14f64cda03edc5de9e9e6",
+      "source": null
+    },
+    {
+      "path": "raw/prices-13.json",
+      "sha256": "228892479b713ef1cb8d236d838844c9435f980ee6f419182d00f6401e942dfa",
+      "source": "https://asset-manager-887842923289.asia-northeast3.run.app/history"
+    },
+    {
+      "path": "raw/prices-13.json.request",
+      "sha256": "996bb4c72e8a9eb603da44926a2bbd95eab5e1ccbddde96a08fb97e206a17b93",
+      "source": null
+    },
+    {
+      "path": "raw/prices-14.json",
+      "sha256": "d67ab944bfd899ddeb604aebbf49c82812c1470faabbb1d33d0b140bfc736015",
+      "source": "https://asset-manager-887842923289.asia-northeast3.run.app/history"
+    },
+    {
+      "path": "raw/prices-14.json.request",
+      "sha256": "a774466d66a948e887bba043f65406f119b5f61181246ef03931e14664b656fa",
+      "source": null
+    },
+    {
+      "path": "raw/prices-15.json",
+      "sha256": "2e6a44c3aa3b4c59b698525a34757232c84da306d858b67c38719307244b4dd6",
+      "source": "https://asset-manager-887842923289.asia-northeast3.run.app/history"
+    },
+    {
+      "path": "raw/prices-15.json.request",
+      "sha256": "8e9c2996a1f6e0602eb087505a26fd0407163fb47d92db1c0ce5137c89d4c7fd",
+      "source": null
+    },
+    {
+      "path": "raw/prices-16.json",
+      "sha256": "0c2c3c6968fb8f93d54bc87126929396b55b880bce564cb542432834c0520621",
+      "source": "https://asset-manager-887842923289.asia-northeast3.run.app/history"
+    },
+    {
+      "path": "raw/prices-16.json.request",
+      "sha256": "ec1292fd61117bc596527337e7fbaa23ed42320bb919ebabfee00a981db00b5c",
+      "source": null
+    },
+    {
+      "path": "raw/prices-17.json",
+      "sha256": "0edbbd124735bd52a82b950a0c601f5a487a0e00598dbe748e4e2bea73352133",
+      "source": "https://asset-manager-887842923289.asia-northeast3.run.app/history"
+    },
+    {
+      "path": "raw/prices-17.json.request",
+      "sha256": "c8487b7d9bcfd3fab268eda818c1eab65acd1ae3c2da1552bae2181713a3bdf8",
+      "source": null
+    },
+    {
+      "path": "raw/prices-18.json",
+      "sha256": "261bee4e3240cdb71977536fcb29ae9f17cc0c78e0bc659549c58a171f00fd7a",
+      "source": "https://asset-manager-887842923289.asia-northeast3.run.app/history"
+    },
+    {
+      "path": "raw/prices-18.json.request",
+      "sha256": "224da0d730d59c97793e38d93556e722ece5d53ba34d3d223c3792fcb381e0ef",
+      "source": null
+    },
+    {
+      "path": "raw/prices-19.json",
+      "sha256": "ef3c93382e550bc30b59f01470902e5eebf860eb4431ebb5370041c110140572",
+      "source": "https://asset-manager-887842923289.asia-northeast3.run.app/history"
+    },
+    {
+      "path": "raw/prices-19.json.request",
+      "sha256": "d12bc0840c2984fc7a9256927d41abea4da70607e1893d729c9b0c58f71ed755",
+      "source": null
+    },
+    {
+      "path": "raw/prices-20.json",
+      "sha256": "8e85d9130b5e4dee6d806ba188eea3cf45dcf0344480b8efaad16962340dd092",
+      "source": "https://asset-manager-887842923289.asia-northeast3.run.app/history"
+    },
+    {
+      "path": "raw/prices-20.json.request",
+      "sha256": "5c7327c5db96e237e99aeaaf37127953f7605f58898a18da7dc96557327d8824",
+      "source": null
+    },
+    {
+      "path": "raw/prices-21.json",
+      "sha256": "bcd3fda5710caa46c0235e2595b67c48de6fb0528c341b29a34e943bd511141d",
+      "source": "https://asset-manager-887842923289.asia-northeast3.run.app/history"
+    },
+    {
+      "path": "raw/prices-21.json.request",
+      "sha256": "4ea6b762cff905338cc3bb78ad8a4da4e2e2005f45e8073842b1b058eb43bfd8",
+      "source": null
+    },
+    {
+      "path": "raw/prices-extra.json",
+      "sha256": "2198df2aff158b8b4526a3da2c37f1b1c504c5393006096b2a2cb330b5f1313f",
+      "source": "https://asset-manager-887842923289.asia-northeast3.run.app/history"
+    },
+    {
+      "path": "raw/prices-extra.json.request",
+      "sha256": "8f8096593c142784519c15c040f8c0ee0590f9266117d2f666039008fbc3e3c2",
+      "source": null
+    },
+    {
+      "path": "raw/SEC-AMZN-CIK0001018724-submissions-001.json",
+      "sha256": "75a90981616e939d80cf056fdb13247696b434bfc57053dbf6b851cfd5a15a97",
+      "source": "https://data.sec.gov/submissions/CIK0001018724-submissions-001.json"
+    },
+    {
+      "path": "raw/SEC-AMZN-facts.json",
+      "sha256": "460df6733623b47384caa972eee78699198a47c1aa9e06cebbf5942701fe6813",
+      "source": "https://data.sec.gov/api/xbrl/companyfacts/CIK0001018724.json"
+    },
+    {
+      "path": "raw/SEC-AMZN-submissions.json",
+      "sha256": "9b7649e98c37fec2745576fc276a2312d0a57d7818054f14351a77be133db069",
+      "source": "https://data.sec.gov/submissions/CIK0001018724.json"
+    },
+    {
+      "path": "raw/SEC-AVGO-avago-facts.json",
+      "sha256": "bed9d77b0871cd31c7c2e13ecbbbb19cbaf6e56257fb346c750ebaafadf3f51d",
+      "source": "https://data.sec.gov/api/xbrl/companyfacts/CIK0001441634.json"
+    },
+    {
+      "path": "raw/SEC-AVGO-avago-submissions.json",
+      "sha256": "f0f5d3db7e309578854ac1d872f64885c0be80d8efb3e4f21ba5f7b4f6239016",
+      "source": "https://data.sec.gov/submissions/CIK0001441634.json"
+    },
+    {
+      "path": "raw/SEC-AVGO-facts.json",
+      "sha256": "8bb75c9359e380e2438352205558865a1d4623fd5db0c219360dcf7fc0f23ff6",
+      "source": "https://data.sec.gov/api/xbrl/companyfacts/CIK0001730168.json"
+    },
+    {
+      "path": "raw/SEC-AVGO-predecessor-facts.json",
+      "sha256": "78faa8b9de74e29f0599d117d01ef17d34c9eb941c3266813f4bcec080124f0e",
+      "source": "https://data.sec.gov/api/xbrl/companyfacts/CIK0001649338.json"
+    },
+    {
+      "path": "raw/SEC-AVGO-predecessor-submissions.json",
+      "sha256": "a335e3c7239692c65fc38e368cd58ccd5a88d1af77f9f7e3742059107862ecd5",
+      "source": "https://data.sec.gov/submissions/CIK0001649338.json"
+    },
+    {
+      "path": "raw/SEC-AVGO-submissions.json",
+      "sha256": "57404dcd1ab0ec2fb68a38c24967f132d6f1a78297c39b6597f10f4c93a8e4d3",
+      "source": "https://data.sec.gov/submissions/CIK0001730168.json"
+    },
+    {
+      "path": "raw/SEC-AXP-CIK0000004962-submissions-001.json",
+      "sha256": "560ceca697b7a8ee817b65e8fbcd3e41511019f04126d356464c5e00337f8e9b",
+      "source": "https://data.sec.gov/submissions/CIK0000004962-submissions-001.json"
+    },
+    {
+      "path": "raw/SEC-AXP-facts.json",
+      "sha256": "6b5f7194ff4148c42c26fc13cdfad368acb8e5c332f7409ed2cbce14a25410b0",
+      "source": "https://data.sec.gov/api/xbrl/companyfacts/CIK0000004962.json"
+    },
+    {
+      "path": "raw/SEC-AXP-submissions.json",
+      "sha256": "831a05eba1d598f351058230474680675cd9c46ce1533437e85517d1866cd3b5",
+      "source": "https://data.sec.gov/submissions/CIK0000004962.json"
+    },
+    {
+      "path": "raw/SEC-BA-CIK0000012927-submissions-001.json",
+      "sha256": "b9d1aa9cc47937c44e0a05b1515f6ad89b966f9c4ef751de744cd26930fc9a84",
+      "source": "https://data.sec.gov/submissions/CIK0000012927-submissions-001.json"
+    },
+    {
+      "path": "raw/SEC-BA-facts.json",
+      "sha256": "8cfa824b558049ba6624b88b928361d5caab4e11244c8fc5051ffbb061b1cde9",
+      "source": "https://data.sec.gov/api/xbrl/companyfacts/CIK0000012927.json"
+    },
+    {
+      "path": "raw/SEC-BA-submissions.json",
+      "sha256": "0f495dd2e41fb351cd923d7726dbf772e924ed9a0bbae6c998603020b5209a5b",
+      "source": "https://data.sec.gov/submissions/CIK0000012927.json"
+    },
+    {
+      "path": "raw/SEC-BMNR-facts.json",
+      "sha256": "bd7361e4925f1cfcc74d6e476e43c5536820223dd8ab265937597a70ae7e8297",
+      "source": "https://data.sec.gov/api/xbrl/companyfacts/CIK0001829311.json"
+    },
+    {
+      "path": "raw/SEC-BMNR-submissions.json",
+      "sha256": "651023e91cc69bea04259d3d1eaff07a5278d6ebee92d9f52549c60e151e4c75",
+      "source": "https://data.sec.gov/submissions/CIK0001829311.json"
+    },
+    {
+      "path": "raw/SEC-BYND-facts.json",
+      "sha256": "9b3f41eb8faf0b68f3c07051a98a4681f16b8f8188156f66bc81e957538328f1",
+      "source": "https://data.sec.gov/api/xbrl/companyfacts/CIK0001655210.json"
+    },
+    {
+      "path": "raw/SEC-BYND-submissions.json",
+      "sha256": "2ab8964650e4d0626fd44a1e96d5a0b7b05cf87c8eeae004136abfe6591c6e1b",
+      "source": "https://data.sec.gov/submissions/CIK0001655210.json"
+    },
+    {
+      "path": "raw/SEC-CAT-CIK0000018230-submissions-001.json",
+      "sha256": "af1dca857ed28021ddce30c25e501ca07a23e16da38a565ccb73df4f6de7b221",
+      "source": "https://data.sec.gov/submissions/CIK0000018230-submissions-001.json"
+    },
+    {
+      "path": "raw/SEC-CAT-facts.json",
+      "sha256": "600ba6ad98d75669688fdc5cf24d68da6a2364a7ef9e0d6a5c39313d6d5aa054",
+      "source": "https://data.sec.gov/api/xbrl/companyfacts/CIK0000018230.json"
+    },
+    {
+      "path": "raw/SEC-CAT-submissions.json",
+      "sha256": "c88f7ff6500a02312fcd0ee52c0743573b83e75aa7b7951dcc5c2515715a6de4",
+      "source": "https://data.sec.gov/submissions/CIK0000018230.json"
+    },
+    {
+      "path": "raw/sec-ciks-extra.json",
+      "sha256": "80c2f9371df7fdd4c8867a330b7540a260ed1b90cd3f376ad3545e89b71f1a5f",
+      "source": null
+    },
+    {
+      "path": "raw/sec-ciks.json",
+      "sha256": "1a199e4ac93a93235d8cce2b01b88e13c068b4956c70165aa0b356814120c3ba",
+      "source": null
+    },
+    {
+      "path": "raw/SEC-CRCL-facts.json",
+      "sha256": "36174fd0079753d8c093a04436c4b2e221d27b2251ef98346d646125ab3bb5ba",
+      "source": "https://data.sec.gov/api/xbrl/companyfacts/CIK0001876042.json"
+    },
+    {
+      "path": "raw/SEC-CRCL-submissions.json",
+      "sha256": "1a8d833381f10aabe602c00e85024b125195902a3f22de02f98d945885eb09d7",
+      "source": "https://data.sec.gov/submissions/CIK0001876042.json"
+    },
+    {
+      "path": "raw/SEC-CSCO-CIK0000858877-submissions-001.json",
+      "sha256": "805e9d48cd99d316b2a09e0f01d0540224b086f671ac84a3b33653d3e79a5c91",
+      "source": "https://data.sec.gov/submissions/CIK0000858877-submissions-001.json"
+    },
+    {
+      "path": "raw/SEC-CSCO-facts.json",
+      "sha256": "caaa10c4bf206437cf36fdfcc66222a25a2356361a32acd5f8a91279d219e2ed",
+      "source": "https://data.sec.gov/api/xbrl/companyfacts/CIK0000858877.json"
+    },
+    {
+      "path": "raw/SEC-CSCO-submissions.json",
+      "sha256": "fb950b41b1689b1e4ed4879aa3f70e9014ac7ef343d35d0c7fcee06d7b4c08e7",
+      "source": "https://data.sec.gov/submissions/CIK0000858877.json"
+    },
+    {
+      "path": "raw/SEC-CVX-CIK0000093410-submissions-001.json",
+      "sha256": "132ed20b0c851674b33316eeeca265be3ce18ea367599741bddbf2d5dfdb499c",
+      "source": "https://data.sec.gov/submissions/CIK0000093410-submissions-001.json"
+    },
+    {
+      "path": "raw/SEC-CVX-facts.json",
+      "sha256": "f1e37f0a90ba1fd2b9f864d8d1528b587568bba8fb9fe8787d3fd9bd5bb9c422",
+      "source": "https://data.sec.gov/api/xbrl/companyfacts/CIK0000093410.json"
+    },
+    {
+      "path": "raw/SEC-CVX-submissions.json",
+      "sha256": "8a18636b49104181c64e6dfcacc23e6690072554080635d95270dacf76415c4e",
+      "source": "https://data.sec.gov/submissions/CIK0000093410.json"
+    },
+    {
+      "path": "raw/SEC-DD-CIK0001666700-submissions-001.json",
+      "sha256": "f61336e10f2d4638ada7d9b094032b19de396d3c4e58f1f774401af09ca5072a",
+      "source": "https://data.sec.gov/submissions/CIK0001666700-submissions-001.json"
+    },
+    {
+      "path": "raw/SEC-DD-facts.json",
+      "sha256": "557599fb4a30000fbdf2ab9a5db6dc91724cdcc5ff59abaee35f40daedae959d",
+      "source": "https://data.sec.gov/api/xbrl/companyfacts/CIK0001666700.json"
+    },
+    {
+      "path": "raw/SEC-DD-predecessor-facts.json",
+      "sha256": "a39859997c8b875455489127de8e5be413206a9ebc36704fbb68c923f2d7b8a6",
+      "source": "https://data.sec.gov/api/xbrl/companyfacts/CIK0000030554.json"
+    },
+    {
+      "path": "raw/SEC-DD-predecessor-submissions.json",
+      "sha256": "4351a140fc3bddc5ee592b34faf0ea95ebe3e4c7625a65459d4eab5239e4a6f2",
+      "source": "https://data.sec.gov/submissions/CIK0000030554.json"
+    },
+    {
+      "path": "raw/SEC-DD-submissions.json",
+      "sha256": "9e54bf4395205003661627da27606cafac32926350252fc6a43a3bc6bfac1e59",
+      "source": "https://data.sec.gov/submissions/CIK0001666700.json"
+    },
+    {
+      "path": "raw/SEC-DIS-CIK0001744489-submissions-001.json",
+      "sha256": "560c1f58954ab152249c40ac80a08015161a398bf22454198d8bd82ff154f12e",
+      "source": "https://data.sec.gov/submissions/CIK0001744489-submissions-001.json"
+    },
+    {
+      "path": "raw/SEC-DIS-facts.json",
+      "sha256": "a5f2dacd6d44b7c25d1032893c3e27e92e108057d953fcab5beda4cb42b1289e",
+      "source": "https://data.sec.gov/api/xbrl/companyfacts/CIK0001744489.json"
+    },
+    {
+      "path": "raw/SEC-DIS-predecessor-facts.json",
+      "sha256": "a89912be9ad521c923a383ed0309f2bed510ad9b26369e298aabe36a9f4f317c",
+      "source": "https://data.sec.gov/api/xbrl/companyfacts/CIK0001001039.json"
+    },
+    {
+      "path": "raw/SEC-DIS-predecessor-submissions.json",
+      "sha256": "a655e9c0d39d013cb942287677f49b0f683e828c03e88d7e69206b1c294fc7a7",
+      "source": "https://data.sec.gov/submissions/CIK0001001039.json"
+    },
+    {
+      "path": "raw/SEC-DIS-submissions.json",
+      "sha256": "879bbadb5d893f539c2bd7d9446adb76e7f289cebf120f41733858df6b525758",
+      "source": "https://data.sec.gov/submissions/CIK0001744489.json"
+    },
+    {
+      "path": "raw/SEC-GE-CIK0000040545-submissions-001.json",
+      "sha256": "6483a9b5007a3d1fada2cc596bbfa782925e800fceca8014e1c78313d8c03c66",
+      "source": "https://data.sec.gov/submissions/CIK0000040545-submissions-001.json"
+    },
+    {
+      "path": "raw/SEC-GE-facts.json",
+      "sha256": "81b05967b02474518271f4e3098069d78fe69a977e9855059a881b7042651e2a",
+      "source": "https://data.sec.gov/api/xbrl/companyfacts/CIK0000040545.json"
+    },
+    {
+      "path": "raw/SEC-GE-submissions.json",
+      "sha256": "993fc6052a852d8ed0b6c3ed151ebc986f79a0a154df7ba58c420b2f0e4554b7",
+      "source": "https://data.sec.gov/submissions/CIK0000040545.json"
+    },
+    {
+      "path": "raw/SEC-GOOGL-CIK0001652044-submissions-001.json",
+      "sha256": "5653710282e7f2039adbd745b653d3994541129c27e2afeee79fbf20139f6962",
+      "source": "https://data.sec.gov/submissions/CIK0001652044-submissions-001.json"
+    },
+    {
+      "path": "raw/SEC-GOOGL-facts.json",
+      "sha256": "d79aabaeb97b51a6ad1833b1c063fe16259ea2681661dee4204f42da4e1fb71d",
+      "source": "https://data.sec.gov/api/xbrl/companyfacts/CIK0001652044.json"
+    },
+    {
+      "path": "raw/SEC-GOOGL-predecessor-facts.json",
+      "sha256": "b0d57fee09ae34511884b71fca3aaf00b019464920f0af97919120d4a399248a",
+      "source": "https://data.sec.gov/api/xbrl/companyfacts/CIK0001288776.json"
+    },
+    {
+      "path": "raw/SEC-GOOGL-predecessor-submissions.json",
+      "sha256": "9f4cc585907b47f589920cf41691aa38dcd43cabdaa5d3c1c6cf9707da1ea50e",
+      "source": "https://data.sec.gov/submissions/CIK0001288776.json"
+    },
+    {
+      "path": "raw/SEC-GOOGL-submissions.json",
+      "sha256": "ce984587ed0f552b5b3fbf6ea1dabd290ea41543e316dc2533e55a39f6fe9b28",
+      "source": "https://data.sec.gov/submissions/CIK0001652044.json"
+    },
+    {
+      "path": "raw/SEC-GS-CIK0000886982-submissions-001.json",
+      "sha256": "c99ad030693407dcf231638ab07939344af1ef4738dceaeedea2bcdbb9a305d9",
+      "source": "https://data.sec.gov/submissions/CIK0000886982-submissions-001.json"
+    },
+    {
+      "path": "raw/SEC-GS-CIK0000886982-submissions-002.json",
+      "sha256": "5ed0645709f2eb9b28da4ae12aa91e560521cea0c2e80eadaaead0263e7a2056",
+      "source": "https://data.sec.gov/submissions/CIK0000886982-submissions-002.json"
+    },
+    {
+      "path": "raw/SEC-GS-CIK0000886982-submissions-003.json",
+      "sha256": "06d684c5410ccaf71631519f9a5dd1b90842cc45933bc6d44c151c74665408de",
+      "source": "https://data.sec.gov/submissions/CIK0000886982-submissions-003.json"
+    },
+    {
+      "path": "raw/SEC-GS-CIK0000886982-submissions-004.json",
+      "sha256": "9e65d848d794dcba40139e4c48403dda3edadc404fc41096526f3e862644c32b",
+      "source": "https://data.sec.gov/submissions/CIK0000886982-submissions-004.json"
+    },
+    {
+      "path": "raw/SEC-GS-CIK0000886982-submissions-005.json",
+      "sha256": "431ffb8344fec3878f6c25a7987345aa9b8d1ac640f0d75cc27d5a626ecdcaa5",
+      "source": "https://data.sec.gov/submissions/CIK0000886982-submissions-005.json"
+    },
+    {
+      "path": "raw/SEC-GS-CIK0000886982-submissions-006.json",
+      "sha256": "9be9ba2908396671251c39525676f1c1cc5ca3cdfa7e0a5421f936a1c27ad07d",
+      "source": "https://data.sec.gov/submissions/CIK0000886982-submissions-006.json"
+    },
+    {
+      "path": "raw/SEC-GS-CIK0000886982-submissions-007.json",
+      "sha256": "ebf6a16b68ad7370f8fcbf3bf114dcb92428f1d4394b20b5376e234ccd44c8d6",
+      "source": "https://data.sec.gov/submissions/CIK0000886982-submissions-007.json"
+    },
+    {
+      "path": "raw/SEC-GS-CIK0000886982-submissions-008.json",
+      "sha256": "eee06c34bdd408ab0f63ebe0daee0ea4d3608a529fd8ba79b078833310f483fd",
+      "source": "https://data.sec.gov/submissions/CIK0000886982-submissions-008.json"
+    },
+    {
+      "path": "raw/SEC-GS-CIK0000886982-submissions-009.json",
+      "sha256": "de6e1ef21fae142b1e8cd5fb8b09ef81644725031469f26e1c7c208909b1405a",
+      "source": "https://data.sec.gov/submissions/CIK0000886982-submissions-009.json"
+    },
+    {
+      "path": "raw/SEC-GS-CIK0000886982-submissions-010.json",
+      "sha256": "81ed7fc1febcb5a8c5cade92fda750970511b049e7647f2e700dcc3b3421aacf",
+      "source": "https://data.sec.gov/submissions/CIK0000886982-submissions-010.json"
+    },
+    {
+      "path": "raw/SEC-GS-CIK0000886982-submissions-011.json",
+      "sha256": "d51f779962b16c43dd89eadf44fba18299cd5c2693fe71aa56e9d68ff3c84caa",
+      "source": "https://data.sec.gov/submissions/CIK0000886982-submissions-011.json"
+    },
+    {
+      "path": "raw/SEC-GS-CIK0000886982-submissions-012.json",
+      "sha256": "a73a4f24b192f8225da3c077374d54ed057bd36a2cc63b7e79b07beca56fbdd2",
+      "source": "https://data.sec.gov/submissions/CIK0000886982-submissions-012.json"
+    },
+    {
+      "path": "raw/SEC-GS-CIK0000886982-submissions-013.json",
+      "sha256": "3425673fc55f7cafd574ee72efc3c2a4f6c6ed1fb4d64631e789449261d17f8b",
+      "source": "https://data.sec.gov/submissions/CIK0000886982-submissions-013.json"
+    },
+    {
+      "path": "raw/SEC-GS-CIK0000886982-submissions-014.json",
+      "sha256": "37abb7853302d564af91a2fc9488ad6560470a2ba56bba4efb421e0117be594d",
+      "source": "https://data.sec.gov/submissions/CIK0000886982-submissions-014.json"
+    },
+    {
+      "path": "raw/SEC-GS-CIK0000886982-submissions-015.json",
+      "sha256": "b8be01c241a8d8c466413801e547c4a20723dcb2e4a1a6ece60a5bb119afa393",
+      "source": "https://data.sec.gov/submissions/CIK0000886982-submissions-015.json"
+    },
+    {
+      "path": "raw/SEC-GS-CIK0000886982-submissions-016.json",
+      "sha256": "ff92db11bfda618b4e66be0fae6c1f7c6af63d06924a12483671d302c5428624",
+      "source": "https://data.sec.gov/submissions/CIK0000886982-submissions-016.json"
+    },
+    {
+      "path": "raw/SEC-GS-CIK0000886982-submissions-017.json",
+      "sha256": "bf46b8a8d2ade55bf927adaf4eb539392940dd383cddea9d21253a00e1fabc1d",
+      "source": "https://data.sec.gov/submissions/CIK0000886982-submissions-017.json"
+    },
+    {
+      "path": "raw/SEC-GS-CIK0000886982-submissions-018.json",
+      "sha256": "2fdd20d55c005dd7e3495bda703cc02953c1189014c670b19653e34aa348aa23",
+      "source": "https://data.sec.gov/submissions/CIK0000886982-submissions-018.json"
+    },
+    {
+      "path": "raw/SEC-GS-CIK0000886982-submissions-019.json",
+      "sha256": "9240fc34df359a7bc80a2c6f6c6faea73bafdc52a5b4de185d598b944393d670",
+      "source": "https://data.sec.gov/submissions/CIK0000886982-submissions-019.json"
+    },
+    {
+      "path": "raw/SEC-GS-CIK0000886982-submissions-020.json",
+      "sha256": "a9af9680d72ae2470d53e2c0a54d1a6999df52e5549ee45e36fe66a2a5ff34f9",
+      "source": "https://data.sec.gov/submissions/CIK0000886982-submissions-020.json"
+    },
+    {
+      "path": "raw/SEC-GS-CIK0000886982-submissions-021.json",
+      "sha256": "c71313c24d409886382238c005238300391bfab8dcb5162f0f744f4eac1bb6b2",
+      "source": "https://data.sec.gov/submissions/CIK0000886982-submissions-021.json"
+    },
+    {
+      "path": "raw/SEC-GS-CIK0000886982-submissions-022.json",
+      "sha256": "ff16de23a005062378d025c0694fdc1a431b9c73ae18e43f5bfeedbc8b2f4edf",
+      "source": "https://data.sec.gov/submissions/CIK0000886982-submissions-022.json"
+    },
+    {
+      "path": "raw/SEC-GS-CIK0000886982-submissions-023.json",
+      "sha256": "e27683f215509508d6268e0cc45b4fb28fc4259f433a05dbb6e6040c180dab86",
+      "source": "https://data.sec.gov/submissions/CIK0000886982-submissions-023.json"
+    },
+    {
+      "path": "raw/SEC-GS-CIK0000886982-submissions-024.json",
+      "sha256": "2c94d4eaacb7edfb5b99650f05086a9774371cfd4912cc6d9775a989aef72f12",
+      "source": "https://data.sec.gov/submissions/CIK0000886982-submissions-024.json"
+    },
+    {
+      "path": "raw/SEC-GS-CIK0000886982-submissions-025.json",
+      "sha256": "7e588cb96de3d95481347e92b7370181b88dca5eba6eee9515eb913dce1b15c6",
+      "source": "https://data.sec.gov/submissions/CIK0000886982-submissions-025.json"
+    },
+    {
+      "path": "raw/SEC-GS-CIK0000886982-submissions-026.json",
+      "sha256": "6927de6d6eb81f9b5dd8780304eb86ad1982833ea8a7bdb0b732a2c3bb12b2b7",
+      "source": "https://data.sec.gov/submissions/CIK0000886982-submissions-026.json"
+    },
+    {
+      "path": "raw/SEC-GS-CIK0000886982-submissions-027.json",
+      "sha256": "6c8d9ae6435d74a22bba354cd631d6ad3884d4f23fbaf0eaff739042d1b1033f",
+      "source": "https://data.sec.gov/submissions/CIK0000886982-submissions-027.json"
+    },
+    {
+      "path": "raw/SEC-GS-CIK0000886982-submissions-028.json",
+      "sha256": "69bc62ac0617cc0282afa041cfdf0d56e86cad3faa2f04379197f5ddecdf1cd7",
+      "source": "https://data.sec.gov/submissions/CIK0000886982-submissions-028.json"
+    },
+    {
+      "path": "raw/SEC-GS-CIK0000886982-submissions-029.json",
+      "sha256": "328204a367aa8221a969111591df2b25616e1e78dfd32181679f8b2a0e332bbb",
+      "source": "https://data.sec.gov/submissions/CIK0000886982-submissions-029.json"
+    },
+    {
+      "path": "raw/SEC-GS-CIK0000886982-submissions-030.json",
+      "sha256": "e56362ea5c5570423afb670cc0f37c43043828abd61cc5d85fe423c2dd8dbd71",
+      "source": "https://data.sec.gov/submissions/CIK0000886982-submissions-030.json"
+    },
+    {
+      "path": "raw/SEC-GS-CIK0000886982-submissions-031.json",
+      "sha256": "4864fa058251b308795fd21e7d91372a35cf441de7ab2ab0344eed67ad5f5121",
+      "source": "https://data.sec.gov/submissions/CIK0000886982-submissions-031.json"
+    },
+    {
+      "path": "raw/SEC-GS-CIK0000886982-submissions-032.json",
+      "sha256": "f56a34bbe08c7029b220858680d771329160baed3a4fc16593597e81a891ebc1",
+      "source": "https://data.sec.gov/submissions/CIK0000886982-submissions-032.json"
+    },
+    {
+      "path": "raw/SEC-GS-CIK0000886982-submissions-033.json",
+      "sha256": "a6602866c585547e869dcae2c03d7048cb8432006c9c74a603a07059bf8dfcb0",
+      "source": "https://data.sec.gov/submissions/CIK0000886982-submissions-033.json"
+    },
+    {
+      "path": "raw/SEC-GS-CIK0000886982-submissions-034.json",
+      "sha256": "8dd761b0e96ed9335dcd04b1284ea47c4dfd3b71202b4747276cee39e1c9d4a5",
+      "source": "https://data.sec.gov/submissions/CIK0000886982-submissions-034.json"
+    },
+    {
+      "path": "raw/SEC-GS-CIK0000886982-submissions-035.json",
+      "sha256": "ea35f447c1b80e3ca07e5a574c68c413c8c5912c085eefcb8d8e9a49843cda2f",
+      "source": "https://data.sec.gov/submissions/CIK0000886982-submissions-035.json"
+    },
+    {
+      "path": "raw/SEC-GS-facts.json",
+      "sha256": "b42c135f72e2d325d2305df57026eae5a8fc587bcb10c2ed5e6c834264612944",
+      "source": "https://data.sec.gov/api/xbrl/companyfacts/CIK0000886982.json"
+    },
+    {
+      "path": "raw/SEC-GS-submissions.json",
+      "sha256": "883de57da3efc4c12ea55ef65d321e376e93c39490f4749048c6762378d46fa6",
+      "source": "https://data.sec.gov/submissions/CIK0000886982.json"
+    },
+    {
+      "path": "raw/SEC-HD-CIK0000354950-submissions-001.json",
+      "sha256": "f6e25688d7793fae62ddeabc6f69d95a8d7ce760d18d63916f23a44b6ec2a775",
+      "source": "https://data.sec.gov/submissions/CIK0000354950-submissions-001.json"
+    },
+    {
+      "path": "raw/SEC-HD-facts.json",
+      "sha256": "ed8add5f5a0d6c3d1ab4810f2bb04743206a48d1d3c9a668dc5e0562363f41fb",
+      "source": "https://data.sec.gov/api/xbrl/companyfacts/CIK0000354950.json"
+    },
+    {
+      "path": "raw/SEC-HD-submissions.json",
+      "sha256": "03389c2eb02ffbefa84bd677c9b59e580cd5a897b04b6dbdf556a63d59c62666",
+      "source": "https://data.sec.gov/submissions/CIK0000354950.json"
+    },
+    {
+      "path": "raw/SEC-IBM-CIK0000051143-submissions-001.json",
+      "sha256": "c25b7735f8d9fc997a522cb678f07722278342e01ee57c6255198afb7348b0da",
+      "source": "https://data.sec.gov/submissions/CIK0000051143-submissions-001.json"
+    },
+    {
+      "path": "raw/SEC-IBM-facts.json",
+      "sha256": "42c7b9a7589b3e9d1c215d4167e67938b1fa63ef4654ba719afd5b6e3fac2e78",
+      "source": "https://data.sec.gov/api/xbrl/companyfacts/CIK0000051143.json"
+    },
+    {
+      "path": "raw/SEC-IBM-submissions.json",
+      "sha256": "c112ceaa17135a9d6f8891c45118790f2c4f9880516bd346ee47699ae62badc3",
+      "source": "https://data.sec.gov/submissions/CIK0000051143.json"
+    },
+    {
+      "path": "raw/SEC-INTC-CIK0000050863-submissions-001.json",
+      "sha256": "9e27464de72d73566117deb765d3302586b01b28fb73c5e737bb5002eb86d0ad",
+      "source": "https://data.sec.gov/submissions/CIK0000050863-submissions-001.json"
+    },
+    {
+      "path": "raw/SEC-INTC-facts.json",
+      "sha256": "4cdb9222d8ce227d6c83c0a37a0eefca9935711e3e8d9ad9d8d0bf217f83d5da",
+      "source": "https://data.sec.gov/api/xbrl/companyfacts/CIK0000050863.json"
+    },
+    {
+      "path": "raw/SEC-INTC-submissions.json",
+      "sha256": "a6fc0e250f97d96b851a622fabe9c0c4d263979639dc332685c8baf0bf270b47",
+      "source": "https://data.sec.gov/submissions/CIK0000050863.json"
+    },
+    {
+      "path": "raw/SEC-JNJ-CIK0000200406-submissions-001.json",
+      "sha256": "e4549d2616141b7e10f59604781497b538edcb0123303ea5aa8aeee78ca641e9",
+      "source": "https://data.sec.gov/submissions/CIK0000200406-submissions-001.json"
+    },
+    {
+      "path": "raw/SEC-JNJ-facts.json",
+      "sha256": "64e452b669bdce1ae2a0ef36681484930eb3d4382507224b2a81009624880ac4",
+      "source": "https://data.sec.gov/api/xbrl/companyfacts/CIK0000200406.json"
+    },
+    {
+      "path": "raw/SEC-JNJ-submissions.json",
+      "sha256": "1a72ed5a6ebcc00e234ebb044a0c86805f4c523abb3d6f2548d577a037acca38",
+      "source": "https://data.sec.gov/submissions/CIK0000200406.json"
+    },
+    {
+      "path": "raw/SEC-JPM-CIK0000019617-submissions-001.json",
+      "sha256": "10db07e93f38395843eee286db82256c04e0333813e132f54036ebad486b56fe",
+      "source": "https://data.sec.gov/submissions/CIK0000019617-submissions-001.json"
+    },
+    {
+      "path": "raw/SEC-JPM-CIK0000019617-submissions-002.json",
+      "sha256": "61ee163646065d2854fc4c1a852e294ffd4e838ce13931450d7958bc7c90e62f",
+      "source": "https://data.sec.gov/submissions/CIK0000019617-submissions-002.json"
+    },
+    {
+      "path": "raw/SEC-JPM-CIK0000019617-submissions-003.json",
+      "sha256": "b2ec6763921490d104e47a62bd1c441cf807d0addb762b79443b641d49b37215",
+      "source": "https://data.sec.gov/submissions/CIK0000019617-submissions-003.json"
+    },
+    {
+      "path": "raw/SEC-JPM-CIK0000019617-submissions-004.json",
+      "sha256": "adbf419ce9a9f0de4f2013a0b79d9130354fb3767e7a7211f813a7ebfa139591",
+      "source": "https://data.sec.gov/submissions/CIK0000019617-submissions-004.json"
+    },
+    {
+      "path": "raw/SEC-JPM-CIK0000019617-submissions-005.json",
+      "sha256": "8249f46d3daa996356751bc8d2d546a5c6ffb64d557245f453db32f867951889",
+      "source": "https://data.sec.gov/submissions/CIK0000019617-submissions-005.json"
+    },
+    {
+      "path": "raw/SEC-JPM-CIK0000019617-submissions-006.json",
+      "sha256": "a8f7d9c1134d99c2acaccda4a99df17502edf1d3ad497c82b0615bc816b70240",
+      "source": "https://data.sec.gov/submissions/CIK0000019617-submissions-006.json"
+    },
+    {
+      "path": "raw/SEC-JPM-CIK0000019617-submissions-007.json",
+      "sha256": "10752fabeba3e62b4ba42bd0c014c3238cf5d9ef7af2125d4f30eff720871d25",
+      "source": "https://data.sec.gov/submissions/CIK0000019617-submissions-007.json"
+    },
+    {
+      "path": "raw/SEC-JPM-CIK0000019617-submissions-008.json",
+      "sha256": "de9ea9c5972032b577a3bdce9e785bb554c6c174e29e6d4f55ad3276d35e9cb3",
+      "source": "https://data.sec.gov/submissions/CIK0000019617-submissions-008.json"
+    },
+    {
+      "path": "raw/SEC-JPM-CIK0000019617-submissions-009.json",
+      "sha256": "4c033406bfcf7382f99ebe49eaf1b14d7c674ec7484d403f027afe9a03cd46d2",
+      "source": "https://data.sec.gov/submissions/CIK0000019617-submissions-009.json"
+    },
+    {
+      "path": "raw/SEC-JPM-CIK0000019617-submissions-010.json",
+      "sha256": "87d57a85a5bba5737fd683aa9a9b6e80cc39b0445f82687ac2bf6fdc22d092be",
+      "source": "https://data.sec.gov/submissions/CIK0000019617-submissions-010.json"
+    },
+    {
+      "path": "raw/SEC-JPM-CIK0000019617-submissions-011.json",
+      "sha256": "c90f3b0b0d7830e26452b6ea7362aa19d3f7703101c6eb5221e2129e5b7b0e8a",
+      "source": "https://data.sec.gov/submissions/CIK0000019617-submissions-011.json"
+    },
+    {
+      "path": "raw/SEC-JPM-CIK0000019617-submissions-012.json",
+      "sha256": "24cbc1e940a40b95913b39c5d3ce24eae8208e9d49d69ca34b7ff6449ff03993",
+      "source": "https://data.sec.gov/submissions/CIK0000019617-submissions-012.json"
+    },
+    {
+      "path": "raw/SEC-JPM-CIK0000019617-submissions-013.json",
+      "sha256": "34602f41b200e3b2dc9ed2c3c38a44505ba4c7252bbaf3baef527506157b8963",
+      "source": "https://data.sec.gov/submissions/CIK0000019617-submissions-013.json"
+    },
+    {
+      "path": "raw/SEC-JPM-CIK0000019617-submissions-014.json",
+      "sha256": "356ced82d284e72b57a15033138497d272fdad1e4c6419a9bf10fdaf1b59bfdc",
+      "source": "https://data.sec.gov/submissions/CIK0000019617-submissions-014.json"
+    },
+    {
+      "path": "raw/SEC-JPM-CIK0000019617-submissions-015.json",
+      "sha256": "3b649e8cd3ccf9144743884d820fc36133424c493bb27372d139f60f67a7fe3a",
+      "source": "https://data.sec.gov/submissions/CIK0000019617-submissions-015.json"
+    },
+    {
+      "path": "raw/SEC-JPM-CIK0000019617-submissions-016.json",
+      "sha256": "174ab0f1161c597139d82c561bd3c6e6ee0f91a58b18424757e0ba41029db221",
+      "source": "https://data.sec.gov/submissions/CIK0000019617-submissions-016.json"
+    },
+    {
+      "path": "raw/SEC-JPM-CIK0000019617-submissions-017.json",
+      "sha256": "4199d061d139775b67c22066e432f1ffc85070f6854c836a925542028707847a",
+      "source": "https://data.sec.gov/submissions/CIK0000019617-submissions-017.json"
+    },
+    {
+      "path": "raw/SEC-JPM-CIK0000019617-submissions-018.json",
+      "sha256": "7c6dae169597018c4a35467f7350bd3295785ce339a13511eaf0ea7389a4adc4",
+      "source": "https://data.sec.gov/submissions/CIK0000019617-submissions-018.json"
+    },
+    {
+      "path": "raw/SEC-JPM-CIK0000019617-submissions-019.json",
+      "sha256": "c2253c12877e2dd04a452c8d525c5d102d8675f6fc5261ba7c7870d4c5959836",
+      "source": "https://data.sec.gov/submissions/CIK0000019617-submissions-019.json"
+    },
+    {
+      "path": "raw/SEC-JPM-CIK0000019617-submissions-020.json",
+      "sha256": "136cbd6e0e56dc9eebba6812a5535d70cf521042f9ab273341aa8ff4be03763c",
+      "source": "https://data.sec.gov/submissions/CIK0000019617-submissions-020.json"
+    },
+    {
+      "path": "raw/SEC-JPM-CIK0000019617-submissions-021.json",
+      "sha256": "c59c5e7a7c8db6991e48077c1e25e2f564f0489b054587935a2ddea6d1e411a6",
+      "source": "https://data.sec.gov/submissions/CIK0000019617-submissions-021.json"
+    },
+    {
+      "path": "raw/SEC-JPM-CIK0000019617-submissions-022.json",
+      "sha256": "739f63ba3cd39d4ae8b2f44cec60d99ef6aacc3c41b19356f48ea74ad545f619",
+      "source": "https://data.sec.gov/submissions/CIK0000019617-submissions-022.json"
+    },
+    {
+      "path": "raw/SEC-JPM-CIK0000019617-submissions-023.json",
+      "sha256": "e8204d17ff009a6e73816d8d64df674b43e2dcdb5b657f810468af8b9ae0fdfa",
+      "source": "https://data.sec.gov/submissions/CIK0000019617-submissions-023.json"
+    },
+    {
+      "path": "raw/SEC-JPM-CIK0000019617-submissions-024.json",
+      "sha256": "02f8b9923065a095c1d882b59c1abe177e0a3a445ad2cf0c6ad35df86733d216",
+      "source": "https://data.sec.gov/submissions/CIK0000019617-submissions-024.json"
+    },
+    {
+      "path": "raw/SEC-JPM-CIK0000019617-submissions-025.json",
+      "sha256": "e46a8685a62726a065a30741ca556564d17f2a94e80cabf20873c1b1d9443414",
+      "source": "https://data.sec.gov/submissions/CIK0000019617-submissions-025.json"
+    },
+    {
+      "path": "raw/SEC-JPM-CIK0000019617-submissions-026.json",
+      "sha256": "1565764fb38edd0b748ab6fad86fe0b96a350927c68f0fb5820efb57e599ee2b",
+      "source": "https://data.sec.gov/submissions/CIK0000019617-submissions-026.json"
+    },
+    {
+      "path": "raw/SEC-JPM-CIK0000019617-submissions-027.json",
+      "sha256": "11f98ef0278c5b85fdc0c750773bdd06149fe0de5f38c9b7aff1514ff3105979",
+      "source": "https://data.sec.gov/submissions/CIK0000019617-submissions-027.json"
+    },
+    {
+      "path": "raw/SEC-JPM-CIK0000019617-submissions-028.json",
+      "sha256": "67ab8481d53550448c7b8edc3f469dab7afc6a18776d62da6832b2ecdef86120",
+      "source": "https://data.sec.gov/submissions/CIK0000019617-submissions-028.json"
+    },
+    {
+      "path": "raw/SEC-JPM-CIK0000019617-submissions-029.json",
+      "sha256": "92a758023e4039269a6a51d20cb611ca2b61c16b665a72451081cef6262dec99",
+      "source": "https://data.sec.gov/submissions/CIK0000019617-submissions-029.json"
+    },
+    {
+      "path": "raw/SEC-JPM-CIK0000019617-submissions-030.json",
+      "sha256": "c467c7c2aa684cb45bad4c14546b5f9d888f1ff2f4b94088107804f9337114c9",
+      "source": "https://data.sec.gov/submissions/CIK0000019617-submissions-030.json"
+    },
+    {
+      "path": "raw/SEC-JPM-CIK0000019617-submissions-031.json",
+      "sha256": "4449824c76a826bc7f062b3a3e54382f61362b53ddda03fb83d568db1d1a932f",
+      "source": "https://data.sec.gov/submissions/CIK0000019617-submissions-031.json"
+    },
+    {
+      "path": "raw/SEC-JPM-CIK0000019617-submissions-032.json",
+      "sha256": "6874f50129bf248b50c9e106083372cff9e55e6a360375fb291b871fffc370c3",
+      "source": "https://data.sec.gov/submissions/CIK0000019617-submissions-032.json"
+    },
+    {
+      "path": "raw/SEC-JPM-CIK0000019617-submissions-033.json",
+      "sha256": "8d0187c8db18644d9bc2c1f70b0de537d84e4839301db955fb0f59f946019629",
+      "source": "https://data.sec.gov/submissions/CIK0000019617-submissions-033.json"
+    },
+    {
+      "path": "raw/SEC-JPM-CIK0000019617-submissions-034.json",
+      "sha256": "0f2ebcef2eac9087b3d2b589f832ce31ea56498c8a86faea4cbce6134b659a19",
+      "source": "https://data.sec.gov/submissions/CIK0000019617-submissions-034.json"
+    },
+    {
+      "path": "raw/SEC-JPM-CIK0000019617-submissions-035.json",
+      "sha256": "f14c0361bb5903ce80c82109070f60ba2a83c9a7692f45ac1759a48befa71c02",
+      "source": "https://data.sec.gov/submissions/CIK0000019617-submissions-035.json"
+    },
+    {
+      "path": "raw/SEC-JPM-CIK0000019617-submissions-036.json",
+      "sha256": "69f66281fa4b52558f31959acb62fecca4a7c7c28c6851263603b121ddce72f6",
+      "source": "https://data.sec.gov/submissions/CIK0000019617-submissions-036.json"
+    },
+    {
+      "path": "raw/SEC-JPM-CIK0000019617-submissions-037.json",
+      "sha256": "46ef3d192808fa7be875ed9a98d107c6e12ffe52c60d1e77afbabd6d5e9704a1",
+      "source": "https://data.sec.gov/submissions/CIK0000019617-submissions-037.json"
+    },
+    {
+      "path": "raw/SEC-JPM-CIK0000019617-submissions-038.json",
+      "sha256": "0d5c7fb6240a3f815b505d75363f22c91b8d6b07c510fd29d6b7b5429563ce51",
+      "source": "https://data.sec.gov/submissions/CIK0000019617-submissions-038.json"
+    },
+    {
+      "path": "raw/SEC-JPM-CIK0000019617-submissions-039.json",
+      "sha256": "fc5feb5e9758b01d36f1d973d789060eb3da791d30cbb0c8fcf5cd43e1d0d24b",
+      "source": "https://data.sec.gov/submissions/CIK0000019617-submissions-039.json"
+    },
+    {
+      "path": "raw/SEC-JPM-CIK0000019617-submissions-040.json",
+      "sha256": "f7cca7e10c25f62073b57e38f4ad8dcbcfeb28a6ad4cc250612c0bdb78f6a22c",
+      "source": "https://data.sec.gov/submissions/CIK0000019617-submissions-040.json"
+    },
+    {
+      "path": "raw/SEC-JPM-CIK0000019617-submissions-041.json",
+      "sha256": "39cd9652c51c3b771d73baf22d62d7f6e454ebeee5706467305d9160e6d4d13f",
+      "source": "https://data.sec.gov/submissions/CIK0000019617-submissions-041.json"
+    },
+    {
+      "path": "raw/SEC-JPM-CIK0000019617-submissions-042.json",
+      "sha256": "ec7f23c27360ea118398c062df22aeb3f5318c3d2e6e4068ea715221b0a19abf",
+      "source": "https://data.sec.gov/submissions/CIK0000019617-submissions-042.json"
+    },
+    {
+      "path": "raw/SEC-JPM-CIK0000019617-submissions-043.json",
+      "sha256": "421c79e4a5d9258a3e57eb4baf941a40100d6741ea0b4acce7fb55b4cca96a46",
+      "source": "https://data.sec.gov/submissions/CIK0000019617-submissions-043.json"
+    },
+    {
+      "path": "raw/SEC-JPM-CIK0000019617-submissions-044.json",
+      "sha256": "0536d1bd7607c052c3ea57783b3eb01e4f7eb0472f5964dd6014b8e32e15c7b1",
+      "source": "https://data.sec.gov/submissions/CIK0000019617-submissions-044.json"
+    },
+    {
+      "path": "raw/SEC-JPM-CIK0000019617-submissions-045.json",
+      "sha256": "157d39c728c1ca27fdacaab882a4be90152f974b6b16c92baaad5a2059d1791c",
+      "source": "https://data.sec.gov/submissions/CIK0000019617-submissions-045.json"
+    },
+    {
+      "path": "raw/SEC-JPM-CIK0000019617-submissions-046.json",
+      "sha256": "aa138fef027d27098ed46272bd848c0855a1f27fada823a05e69c4de7753333d",
+      "source": "https://data.sec.gov/submissions/CIK0000019617-submissions-046.json"
+    },
+    {
+      "path": "raw/SEC-JPM-CIK0000019617-submissions-047.json",
+      "sha256": "d842e6610810b0e17d780f414ff2947dc80f0d659f1df18a03a2f4a36fad2a84",
+      "source": "https://data.sec.gov/submissions/CIK0000019617-submissions-047.json"
+    },
+    {
+      "path": "raw/SEC-JPM-CIK0000019617-submissions-048.json",
+      "sha256": "cdfbe1bbdf4b953342c820f389c7457f6565acb25b56cfe37c4375ac9257f97d",
+      "source": "https://data.sec.gov/submissions/CIK0000019617-submissions-048.json"
+    },
+    {
+      "path": "raw/SEC-JPM-CIK0000019617-submissions-049.json",
+      "sha256": "5dc19d04a08aaf7e3da8a1cc204da791f014d61983e1a159c0792ce234109444",
+      "source": "https://data.sec.gov/submissions/CIK0000019617-submissions-049.json"
+    },
+    {
+      "path": "raw/SEC-JPM-CIK0000019617-submissions-050.json",
+      "sha256": "3075e1ea4ffb28b81b83a878ce872d565b3e75796edbbd5fbc275fd3ea73a056",
+      "source": "https://data.sec.gov/submissions/CIK0000019617-submissions-050.json"
+    },
+    {
+      "path": "raw/SEC-JPM-CIK0000019617-submissions-051.json",
+      "sha256": "9239da58ae760eef40ed7b89bee2ca78236aedef99dbec209966f815e2c70d82",
+      "source": "https://data.sec.gov/submissions/CIK0000019617-submissions-051.json"
+    },
+    {
+      "path": "raw/SEC-JPM-CIK0000019617-submissions-052.json",
+      "sha256": "632d92b3e706cb8cc1fed66f58195f50ac8e949d1c842d78bfc96db20e5566b6",
+      "source": "https://data.sec.gov/submissions/CIK0000019617-submissions-052.json"
+    },
+    {
+      "path": "raw/SEC-JPM-CIK0000019617-submissions-053.json",
+      "sha256": "77066422e76d97f10908ba920b11f92c0cacbf600e0e9ac491cfef9a6ab97aaa",
+      "source": "https://data.sec.gov/submissions/CIK0000019617-submissions-053.json"
+    },
+    {
+      "path": "raw/SEC-JPM-CIK0000019617-submissions-054.json",
+      "sha256": "071d659600e7a892aabd7a24da2d844fd652caf30e46b3fefc314e1056a0e450",
+      "source": "https://data.sec.gov/submissions/CIK0000019617-submissions-054.json"
+    },
+    {
+      "path": "raw/SEC-JPM-CIK0000019617-submissions-055.json",
+      "sha256": "9e1f664ffea9dc9ab3bfe0781d1f6dcbdb1a3b182eb8f802d8c4a36f5c66ea1b",
+      "source": "https://data.sec.gov/submissions/CIK0000019617-submissions-055.json"
+    },
+    {
+      "path": "raw/SEC-JPM-CIK0000019617-submissions-056.json",
+      "sha256": "88c736a6dc058c5264e427ee5666f1869e990eff49b4315e058cae3165c76fe7",
+      "source": "https://data.sec.gov/submissions/CIK0000019617-submissions-056.json"
+    },
+    {
+      "path": "raw/SEC-JPM-CIK0000019617-submissions-057.json",
+      "sha256": "32c3464fe2249c64588a39f19ed7f1c3725c712a4d958f0a95ab52841f64826b",
+      "source": "https://data.sec.gov/submissions/CIK0000019617-submissions-057.json"
+    },
+    {
+      "path": "raw/SEC-JPM-CIK0000019617-submissions-058.json",
+      "sha256": "0188c605e94b4ea25d10558de11b33eb22588dc2ef5133ee834a3ad0e474d506",
+      "source": "https://data.sec.gov/submissions/CIK0000019617-submissions-058.json"
+    },
+    {
+      "path": "raw/SEC-JPM-CIK0000019617-submissions-059.json",
+      "sha256": "8e68dc83b0ba21801e9d3e1972e949af996b53150da982c9b2734076b954b859",
+      "source": "https://data.sec.gov/submissions/CIK0000019617-submissions-059.json"
+    },
+    {
+      "path": "raw/SEC-JPM-CIK0000019617-submissions-060.json",
+      "sha256": "4c4e65c4030cccac1f6ebbb26be63fcf0c2063c646f41d64c0ac2344519f43cd",
+      "source": "https://data.sec.gov/submissions/CIK0000019617-submissions-060.json"
+    },
+    {
+      "path": "raw/SEC-JPM-CIK0000019617-submissions-061.json",
+      "sha256": "0a6e2d8c76c0cc522e650887d86ea25c3b1a5d430962610653f03b83373ab168",
+      "source": "https://data.sec.gov/submissions/CIK0000019617-submissions-061.json"
+    },
+    {
+      "path": "raw/SEC-JPM-CIK0000019617-submissions-062.json",
+      "sha256": "4517d2bf859716131fa9a54321b44ef3c56c2adf2c78a933628bc5675d9edb94",
+      "source": "https://data.sec.gov/submissions/CIK0000019617-submissions-062.json"
+    },
+    {
+      "path": "raw/SEC-JPM-CIK0000019617-submissions-063.json",
+      "sha256": "5dabbccf8a7dd1f885ad9f5ff2247edc72f69c6d8dfb8fc642d4804f87e8fbaf",
+      "source": "https://data.sec.gov/submissions/CIK0000019617-submissions-063.json"
+    },
+    {
+      "path": "raw/SEC-JPM-facts.json",
+      "sha256": "d4dab6cdc52e46cd30539b5a91d723dca103b5f3e1718043c17653247081ba4c",
+      "source": "https://data.sec.gov/api/xbrl/companyfacts/CIK0000019617.json"
+    },
+    {
+      "path": "raw/SEC-JPM-submissions.json",
+      "sha256": "2e5991e4c0845c53df1e0ad62e3aef39d6f7f7e7725263596cb1e926f1fbe16f",
+      "source": "https://data.sec.gov/submissions/CIK0000019617.json"
+    },
+    {
+      "path": "raw/SEC-KO-CIK0000021344-submissions-001.json",
+      "sha256": "e5b032e9a06487811e3f3729add630707a49f68bc747a761fe96956b14a0b041",
+      "source": "https://data.sec.gov/submissions/CIK0000021344-submissions-001.json"
+    },
+    {
+      "path": "raw/SEC-KO-facts.json",
+      "sha256": "2efd0670ad8f5dc1a345d935d0893d84febfe3d464ee2d68fce1aab8c29e75da",
+      "source": "https://data.sec.gov/api/xbrl/companyfacts/CIK0000021344.json"
+    },
+    {
+      "path": "raw/SEC-KO-submissions.json",
+      "sha256": "99899cef337b796285307f69c747cda2c6727fe3feeffc2ba6416f38816527e1",
+      "source": "https://data.sec.gov/submissions/CIK0000021344.json"
+    },
+    {
+      "path": "raw/SEC-MCD-CIK0000063908-submissions-001.json",
+      "sha256": "81d110c4fa9e8bed03b68cc43508eb2d171cf87477832fe9afdf075be406364a",
+      "source": "https://data.sec.gov/submissions/CIK0000063908-submissions-001.json"
+    },
+    {
+      "path": "raw/SEC-MCD-facts.json",
+      "sha256": "504c87fbeaba1fa2304c00e91ddffd4324d95b260cf1d092a89289a22e05001f",
+      "source": "https://data.sec.gov/api/xbrl/companyfacts/CIK0000063908.json"
+    },
+    {
+      "path": "raw/SEC-MCD-submissions.json",
+      "sha256": "06184b973c60b8fc63c5f34626b920e929e08a792b0dd2b0014a1f03ee62bd21",
+      "source": "https://data.sec.gov/submissions/CIK0000063908.json"
+    },
+    {
+      "path": "raw/SEC-MMM-CIK0000066740-submissions-001.json",
+      "sha256": "e2cc3ba8ce42e6f7aac94518c216f2ab5ff16a189e83bd2a4d1dc4c7b4a02453",
+      "source": "https://data.sec.gov/submissions/CIK0000066740-submissions-001.json"
+    },
+    {
+      "path": "raw/SEC-MMM-facts.json",
+      "sha256": "dfe884cb25dfbd7e261c8df9362983856b788869d1fbd487d83436d0dfed883e",
+      "source": "https://data.sec.gov/api/xbrl/companyfacts/CIK0000066740.json"
+    },
+    {
+      "path": "raw/SEC-MMM-submissions.json",
+      "sha256": "c460b4c7387772f0749c8676de880fa29b32d2667547d96d7b664169043a5e5f",
+      "source": "https://data.sec.gov/submissions/CIK0000066740.json"
+    },
+    {
+      "path": "raw/SEC-MRK-CIK0000310158-submissions-001.json",
+      "sha256": "4ecae3ff7076c3fec0e7cf0010c2861962af486080af3d9765e9d8559516d38b",
+      "source": "https://data.sec.gov/submissions/CIK0000310158-submissions-001.json"
+    },
+    {
+      "path": "raw/SEC-MRK-facts.json",
+      "sha256": "96f8fc23dd41463d564626a429cbed0a3063c6423d6572cb0df931a8fb961f24",
+      "source": "https://data.sec.gov/api/xbrl/companyfacts/CIK0000310158.json"
+    },
+    {
+      "path": "raw/SEC-MRK-submissions.json",
+      "sha256": "38f9ceed00e54467df85dbbb6c63088685db21fb4d3bbfa59998735b6eac85cb",
+      "source": "https://data.sec.gov/submissions/CIK0000310158.json"
+    },
+    {
+      "path": "raw/SEC-MSFT-CIK0000789019-submissions-001.json",
+      "sha256": "8a4d852b3399b2575e2afb08c60da1ca5d77a2d3c6873e0444259a809c5da703",
+      "source": "https://data.sec.gov/submissions/CIK0000789019-submissions-001.json"
+    },
+    {
+      "path": "raw/SEC-MSFT-facts.json",
+      "sha256": "a353945da412b1c5254927e39b7dfc1231db1e92fd46148791cb4d19f17968ea",
+      "source": "https://data.sec.gov/api/xbrl/companyfacts/CIK0000789019.json"
+    },
+    {
+      "path": "raw/SEC-MSFT-submissions.json",
+      "sha256": "7375f61ae0c681b8a5259bcfcac31b7ebf03e6cbd6028f3923156aeacde369e7",
+      "source": "https://data.sec.gov/submissions/CIK0000789019.json"
+    },
+    {
+      "path": "raw/SEC-NKE-CIK0000320187-submissions-001.json",
+      "sha256": "75816c6550dc04b9e50758c544174a0321bd3065f2752658e01efc0857892267",
+      "source": "https://data.sec.gov/submissions/CIK0000320187-submissions-001.json"
+    },
+    {
+      "path": "raw/SEC-NKE-facts.json",
+      "sha256": "2891b0ae18b451e59e9fd354be67b8a588295c19cd5557e584ab2fe77ea816b8",
+      "source": "https://data.sec.gov/api/xbrl/companyfacts/CIK0000320187.json"
+    },
+    {
+      "path": "raw/SEC-NKE-submissions.json",
+      "sha256": "87d0495f00e9c8e036f4c7a171026558ae67130d7d0777d320a1298e50633187",
+      "source": "https://data.sec.gov/submissions/CIK0000320187.json"
+    },
+    {
+      "path": "raw/SEC-NVDA-CIK0001045810-submissions-001.json",
+      "sha256": "1a5e3a3597fdebe4c120eb75c318fa0c0abbd7652dc010bb76e7766979c9806f",
+      "source": "https://data.sec.gov/submissions/CIK0001045810-submissions-001.json"
+    },
+    {
+      "path": "raw/SEC-NVDA-facts.json",
+      "sha256": "d0264c5b1909e696dfc26498cc7de1f8bf722c9f7832c63a04467e9a56b5846d",
+      "source": "https://data.sec.gov/api/xbrl/companyfacts/CIK0001045810.json"
+    },
+    {
+      "path": "raw/SEC-NVDA-submissions.json",
+      "sha256": "1a2966303391b749df18279a2c5463a18b7a455d4a9a261ba5245bed31cf1180",
+      "source": "https://data.sec.gov/submissions/CIK0001045810.json"
+    },
+    {
+      "path": "raw/SEC-PFE-CIK0000078003-submissions-001.json",
+      "sha256": "10eba07286b36cfb73469e495c3993f35a810c7e3b8a52f8f52274b448bc5e47",
+      "source": "https://data.sec.gov/submissions/CIK0000078003-submissions-001.json"
+    },
+    {
+      "path": "raw/SEC-PFE-facts.json",
+      "sha256": "c41764b4d0742d85433fa7918760f3e729770b8beffed016c8d5c0c5d023610e",
+      "source": "https://data.sec.gov/api/xbrl/companyfacts/CIK0000078003.json"
+    },
+    {
+      "path": "raw/SEC-PFE-submissions.json",
+      "sha256": "7260ac82aca0705716364d01950cefb5a0def5251964cd95466850c21d4a72f1",
+      "source": "https://data.sec.gov/submissions/CIK0000078003.json"
+    },
+    {
+      "path": "raw/SEC-PG-CIK0000080424-submissions-001.json",
+      "sha256": "bbb1f5cd776e5e624ccff0f24b3a3699d7431cb2f0a5b77962f6424f2892ebee",
+      "source": "https://data.sec.gov/submissions/CIK0000080424-submissions-001.json"
+    },
+    {
+      "path": "raw/SEC-PG-CIK0000080424-submissions-002.json",
+      "sha256": "424cb97c4638cbcbdc9636e6e4c4725eea3ec8637892182fdfe10bd3e7d2b186",
+      "source": "https://data.sec.gov/submissions/CIK0000080424-submissions-002.json"
+    },
+    {
+      "path": "raw/SEC-PG-facts.json",
+      "sha256": "86bbe288c0b03a3d8ab2d7c78a9ec246dc74e30f2abf10c860692dbdab2e8108",
+      "source": "https://data.sec.gov/api/xbrl/companyfacts/CIK0000080424.json"
+    },
+    {
+      "path": "raw/SEC-PG-submissions.json",
+      "sha256": "5ba9fd62eb315493bd3ceff529ae3f5f85b203d50d382c26d7a871492c8bde33",
+      "source": "https://data.sec.gov/submissions/CIK0000080424.json"
+    },
+    {
+      "path": "raw/SEC-RTX-CIK0000101829-submissions-001.json",
+      "sha256": "5feaeec65b6e796e82d93dee9dbc9fd2cc9cded0fdf70c4fac501b5fd748507b",
+      "source": "https://data.sec.gov/submissions/CIK0000101829-submissions-001.json"
+    },
+    {
+      "path": "raw/SEC-RTX-facts.json",
+      "sha256": "8699ea1ef3fb6d70bfc8638db45a83eedc488db4e4550a2b5e5e202c6ee63f84",
+      "source": "https://data.sec.gov/api/xbrl/companyfacts/CIK0000101829.json"
+    },
+    {
+      "path": "raw/SEC-RTX-submissions.json",
+      "sha256": "63d00d72e7ad4b88dfe971dd529bb8e48b0b6b15ff82ebfe43fc56f9c731e92c",
+      "source": "https://data.sec.gov/submissions/CIK0000101829.json"
+    },
+    {
+      "path": "raw/SEC-T-CIK0000732717-submissions-001.json",
+      "sha256": "b0c8a964e1f9ad9c1b2308578474b75109a252b93c7ab4e02295b2054d3a5ecb",
+      "source": "https://data.sec.gov/submissions/CIK0000732717-submissions-001.json"
+    },
+    {
+      "path": "raw/SEC-T-CIK0000732717-submissions-002.json",
+      "sha256": "6fbbaf6b38c01dd597cd82ff6a839647c6fb23f900e6b6e1ba52c55a9a292b77",
+      "source": "https://data.sec.gov/submissions/CIK0000732717-submissions-002.json"
+    },
+    {
+      "path": "raw/SEC-T-facts.json",
+      "sha256": "448e9b34f1389acdcb6a7961bc4771f291a7a4f4f3dbc5b1b9b3f882f09acca8",
+      "source": "https://data.sec.gov/api/xbrl/companyfacts/CIK0000732717.json"
+    },
+    {
+      "path": "raw/SEC-T-submissions.json",
+      "sha256": "6b55e5584f2e22955a5cecc07e8836929074f058b0f45012636d64358d39a2d8",
+      "source": "https://data.sec.gov/submissions/CIK0000732717.json"
+    },
+    {
+      "path": "raw/SEC-TRV-CIK0000086312-submissions-001.json",
+      "sha256": "52fe3aba242228ba407386193b6549f85845d82b51d373f4d366b1768d36abbd",
+      "source": "https://data.sec.gov/submissions/CIK0000086312-submissions-001.json"
+    },
+    {
+      "path": "raw/SEC-TRV-facts.json",
+      "sha256": "62f6068116ce6aef374b84203fe28114267c5466226fd7470e44fef62da8ca6c",
+      "source": "https://data.sec.gov/api/xbrl/companyfacts/CIK0000086312.json"
+    },
+    {
+      "path": "raw/SEC-TRV-submissions.json",
+      "sha256": "1d4ddbc5a452613df399cdb32863a8e391de7c0a31402c71c2293cc7ef980cdf",
+      "source": "https://data.sec.gov/submissions/CIK0000086312.json"
+    },
+    {
+      "path": "raw/SEC-UEC-CIK0001334933-submissions-001.json",
+      "sha256": "d9332bf21346c1e107903ff3e0051fcd8ef76ddb1c9c5e57bbd770d804d4a2c5",
+      "source": "https://data.sec.gov/submissions/CIK0001334933-submissions-001.json"
+    },
+    {
+      "path": "raw/SEC-UEC-facts.json",
+      "sha256": "f6322692d7c6707914971de6343ace941013039b898d4cea24c388a232bc39f5",
+      "source": "https://data.sec.gov/api/xbrl/companyfacts/CIK0001334933.json"
+    },
+    {
+      "path": "raw/SEC-UEC-submissions.json",
+      "sha256": "a143a86740eb39883de26e87400de55d234c68fe5bcf5c6b40fb899b3ad7cb01",
+      "source": "https://data.sec.gov/submissions/CIK0001334933.json"
+    },
+    {
+      "path": "raw/SEC-UNH-CIK0000731766-submissions-001.json",
+      "sha256": "476c6dc8d6b3c509361d5bcc42dfcc625101b449390e1c601602d670a6cd9cb0",
+      "source": "https://data.sec.gov/submissions/CIK0000731766-submissions-001.json"
+    },
+    {
+      "path": "raw/SEC-UNH-facts.json",
+      "sha256": "1ab5f1c28a0d5cd2006a045c358bf2de3dcfbae96a2315c4e8a5e7e8d58cd382",
+      "source": "https://data.sec.gov/api/xbrl/companyfacts/CIK0000731766.json"
+    },
+    {
+      "path": "raw/SEC-UNH-submissions.json",
+      "sha256": "dc101cc5f6bacee6d4f13f5475471595c2a3363368236f00e9a12cc8cc91cd51",
+      "source": "https://data.sec.gov/submissions/CIK0000731766.json"
+    },
+    {
+      "path": "raw/SEC-V-CIK0001403161-submissions-001.json",
+      "sha256": "5f58cc98773ba04f1433ed74c0b64d2691ccf039e450bd5c5402b5c55fe0e255",
+      "source": "https://data.sec.gov/submissions/CIK0001403161-submissions-001.json"
+    },
+    {
+      "path": "raw/SEC-V-facts.json",
+      "sha256": "6ea493f1602372c3f1197123adcb229564b01794c41f6e3df4f3e35eeb317c21",
+      "source": "https://data.sec.gov/api/xbrl/companyfacts/CIK0001403161.json"
+    },
+    {
+      "path": "raw/SEC-V-submissions.json",
+      "sha256": "e728bfb63f89e8779b57bb3ee3c2a95976dab3b5b653d10278a3e1889ee18c95",
+      "source": "https://data.sec.gov/submissions/CIK0001403161.json"
+    },
+    {
+      "path": "raw/SEC-VZ-CIK0000732712-submissions-001.json",
+      "sha256": "098f11deaa183dbdb6695144ddd82ed07ccf8821fd421cd65ffb30b3334a7e9b",
+      "source": "https://data.sec.gov/submissions/CIK0000732712-submissions-001.json"
+    },
+    {
+      "path": "raw/SEC-VZ-CIK0000732712-submissions-002.json",
+      "sha256": "14f858bd17d1779e2261217b3cbbb0a4ecc829596ae1ccaba10e329d221a5d90",
+      "source": "https://data.sec.gov/submissions/CIK0000732712-submissions-002.json"
+    },
+    {
+      "path": "raw/SEC-VZ-facts.json",
+      "sha256": "8f63a8d15737f540ba86ca09f0365dde124fc3f4f907bb9e36f6b580c05104b2",
+      "source": "https://data.sec.gov/api/xbrl/companyfacts/CIK0000732712.json"
+    },
+    {
+      "path": "raw/SEC-VZ-submissions.json",
+      "sha256": "46b1eef60e22d3163558977176a8e3766a211df64ed6cbacfd4dd63f9e11125b",
+      "source": "https://data.sec.gov/submissions/CIK0000732712.json"
+    },
+    {
+      "path": "raw/SEC-WMT-CIK0000104169-submissions-001.json",
+      "sha256": "965938892ed2de798fa6aab9c25af6cb70c991d1e301fd372ec9f3f6bb68affd",
+      "source": "https://data.sec.gov/submissions/CIK0000104169-submissions-001.json"
+    },
+    {
+      "path": "raw/SEC-WMT-facts.json",
+      "sha256": "f6fe27a47c5c6d2a3447dc0eacee3d762389196adf14731fc95a02efc589099d",
+      "source": "https://data.sec.gov/api/xbrl/companyfacts/CIK0000104169.json"
+    },
+    {
+      "path": "raw/SEC-WMT-submissions.json",
+      "sha256": "510aeda061be60736215ca311c1b6785e24018801626dcae6b9027805183f09b",
+      "source": "https://data.sec.gov/submissions/CIK0000104169.json"
+    },
+    {
+      "path": "raw/SEC-XOM-CIK0000034088-submissions-001.json",
+      "sha256": "d527fd86b36e6b173e857c1ede84bed0959730c526d3f00cb7a740166421086f",
+      "source": "https://data.sec.gov/submissions/CIK0000034088-submissions-001.json"
+    },
+    {
+      "path": "raw/SEC-XOM-facts.json",
+      "sha256": "9277e27ccf0cd14757c7561f26d3952dea9c01e399950a9d56d895eacb832d32",
+      "source": "https://data.sec.gov/api/xbrl/companyfacts/CIK0000034088.json"
+    },
+    {
+      "path": "raw/SEC-XOM-submissions.json",
+      "sha256": "f0977dd4047dee21ce81e2177b7fdea8f19c2d81cb594780e6901d9d2d9d50fc",
+      "source": "https://data.sec.gov/submissions/CIK0000034088.json"
+    },
+    {
+      "path": "raw/verification-sources.json",
+      "sha256": "6553ca3f06f4aa3fe4221263f03fe4e52610fbc08fc7f58a3c6fa2be9fa83039",
+      "source": null
+    },
+    {
+      "path": "raw/YH-AMZN-daily.json",
+      "sha256": "85925f49998d10c7a6cc495a4358518095ff8169805b83f4512b82da631b24e4",
+      "source": "https://query2.finance.yahoo.com/v8/finance/chart/AMZN?period1=1388534400&period2=1795824000&interval=1d&events=div%2Csplits%2CcapitalGains&includeAdjustedClose=true"
+    },
+    {
+      "path": "raw/YH-AVGO-daily.json",
+      "sha256": "2fd353089432d8332ae3db3704c9eff8721ebd5a4d00e4ec2ec091ca1738703d",
+      "source": "https://query2.finance.yahoo.com/v8/finance/chart/AVGO?period1=1388534400&period2=1795824000&interval=1d&events=div%2Csplits%2CcapitalGains&includeAdjustedClose=true"
+    },
+    {
+      "path": "raw/YH-AXP-daily.json",
+      "sha256": "ad5dc47e4b81932c55413c0586c62f821d261a798cc02138b745e90d48fda8d9",
+      "source": "https://query2.finance.yahoo.com/v8/finance/chart/AXP?period1=1388534400&period2=1795824000&interval=1d&events=div%2Csplits%2CcapitalGains&includeAdjustedClose=true"
+    },
+    {
+      "path": "raw/YH-BA-daily.json",
+      "sha256": "4647a3585e028c14d1b411dffa848e4da430075ce05a396427057ebd22d89f1d",
+      "source": "https://query2.finance.yahoo.com/v8/finance/chart/BA?period1=1388534400&period2=1795824000&interval=1d&events=div%2Csplits%2CcapitalGains&includeAdjustedClose=true"
+    },
+    {
+      "path": "raw/YH-BMNR-daily.json",
+      "sha256": "6d46fae1c3813b4e29f39f9536f7a5d263e68be2ee7322dea952f690f2c3f177",
+      "source": "https://query2.finance.yahoo.com/v8/finance/chart/BMNR?period1=1388534400&period2=1795824000&interval=1d&events=div%2Csplits%2CcapitalGains&includeAdjustedClose=true"
+    },
+    {
+      "path": "raw/YH-BYND-daily.json",
+      "sha256": "1f89fb0698a757155e9f51ccf94b0969000687e64d6be3ce3645c3f5af091175",
+      "source": "https://query2.finance.yahoo.com/v8/finance/chart/BYND?period1=1388534400&period2=1795824000&interval=1d&events=div%2Csplits%2CcapitalGains&includeAdjustedClose=true"
+    },
+    {
+      "path": "raw/YH-CAT-daily.json",
+      "sha256": "d3b42921d5a59d6704eba0aa86a76840630205e1947f2fe3f06f278dd57ba275",
+      "source": "https://query2.finance.yahoo.com/v8/finance/chart/CAT?period1=1388534400&period2=1795824000&interval=1d&events=div%2Csplits%2CcapitalGains&includeAdjustedClose=true"
+    },
+    {
+      "path": "raw/YH-CRCL-daily.json",
+      "sha256": "5bee1485a276e1f191e39ef632a68c43a29791f28fdb450f12fb84a79441dfdf",
+      "source": "https://query2.finance.yahoo.com/v8/finance/chart/CRCL?period1=1388534400&period2=1795824000&interval=1d&events=div%2Csplits%2CcapitalGains&includeAdjustedClose=true"
+    },
+    {
+      "path": "raw/YH-CSCO-daily.json",
+      "sha256": "c58e11a227ddfcd5e5875d48dea8b53f5a425af667370c73e224b819ec1c6982",
+      "source": "https://query2.finance.yahoo.com/v8/finance/chart/CSCO?period1=1388534400&period2=1795824000&interval=1d&events=div%2Csplits%2CcapitalGains&includeAdjustedClose=true"
+    },
+    {
+      "path": "raw/YH-CVX-daily.json",
+      "sha256": "369f16bc8514c4bac2532951d2c431e57d60b5aef5e26fcf02e779a4b6159820",
+      "source": "https://query2.finance.yahoo.com/v8/finance/chart/CVX?period1=1388534400&period2=1795824000&interval=1d&events=div%2Csplits%2CcapitalGains&includeAdjustedClose=true"
+    },
+    {
+      "path": "raw/YH-DD-daily.json",
+      "sha256": "bac3c0f860b273a4a35cf9d7cd37fecc5f489376f22ec93003c6bbe841cc3fc7",
+      "source": "https://query2.finance.yahoo.com/v8/finance/chart/DD?period1=1388534400&period2=1795824000&interval=1d&events=div%2Csplits%2CcapitalGains&includeAdjustedClose=true"
+    },
+    {
+      "path": "raw/YH-DIA-daily.json",
+      "sha256": "15551434f67d2556794704351cff4ef4de3baba0dd72ff54900fb77635b24128",
+      "source": "https://query2.finance.yahoo.com/v8/finance/chart/DIA?period1=1388534400&period2=1795824000&interval=1d&events=div%2Csplits%2CcapitalGains&includeAdjustedClose=true"
+    },
+    {
+      "path": "raw/YH-DIS-daily.json",
+      "sha256": "e6fa0178d4c4d0c62903f032601ce197165631e8102697f61d3f952312b1ae24",
+      "source": "https://query2.finance.yahoo.com/v8/finance/chart/DIS?period1=1388534400&period2=1795824000&interval=1d&events=div%2Csplits%2CcapitalGains&includeAdjustedClose=true"
+    },
+    {
+      "path": "raw/YH-ES-F-5m.json",
+      "sha256": "3537f47e58181090f4bd8359edf09daf380d21cf0b8f78923c730ad08460cefd",
+      "source": "https://query1.finance.yahoo.com/v8/finance/chart/ES=F?range=1mo&interval=5m&includePrePost=false"
+    },
+    {
+      "path": "raw/YH-GE-daily.json",
+      "sha256": "46b80a27bf767716ecfa38fcda87ff5c64b4ffd190d8bc092bc77ae9d7c22d71",
+      "source": "https://query2.finance.yahoo.com/v8/finance/chart/GE?period1=1388534400&period2=1795824000&interval=1d&events=div%2Csplits%2CcapitalGains&includeAdjustedClose=true"
+    },
+    {
+      "path": "raw/YH-GLD-daily.json",
+      "sha256": "59942cec0ed22afd8ddaef8db333d05afe071358ff37e1c90acff37c29e067f8",
+      "source": "https://query2.finance.yahoo.com/v8/finance/chart/GLD?period1=1388534400&period2=1795824000&interval=1d&events=div%2Csplits%2CcapitalGains&includeAdjustedClose=true"
+    },
+    {
+      "path": "raw/YH-GOOGL-daily.json",
+      "sha256": "676f00ef223a5242f3e5bad8a825c06288e960dbde02f2375d668ff71bb1ea99",
+      "source": "https://query2.finance.yahoo.com/v8/finance/chart/GOOGL?period1=1388534400&period2=1795824000&interval=1d&events=div%2Csplits%2CcapitalGains&includeAdjustedClose=true"
+    },
+    {
+      "path": "raw/YH-GS-daily.json",
+      "sha256": "0ffe1f8e4ffe5a8a3cb954b5944549c56bfd44779bbd7b88725a1320cb69d12a",
+      "source": "https://query2.finance.yahoo.com/v8/finance/chart/GS?period1=1388534400&period2=1795824000&interval=1d&events=div%2Csplits%2CcapitalGains&includeAdjustedClose=true"
+    },
+    {
+      "path": "raw/YH-HD-daily.json",
+      "sha256": "9f9635c2523af403e3c14aa0a05959dd128966b1ed06261660c35f3aa586a2ac",
+      "source": "https://query2.finance.yahoo.com/v8/finance/chart/HD?period1=1388534400&period2=1795824000&interval=1d&events=div%2Csplits%2CcapitalGains&includeAdjustedClose=true"
+    },
+    {
+      "path": "raw/YH-IBM-daily.json",
+      "sha256": "3beab257f439815c3455c6da6c3ea20ca961a00138f09bc5a027df0d37b89728",
+      "source": "https://query2.finance.yahoo.com/v8/finance/chart/IBM?period1=1388534400&period2=1795824000&interval=1d&events=div%2Csplits%2CcapitalGains&includeAdjustedClose=true"
+    },
+    {
+      "path": "raw/YH-INTC-daily.json",
+      "sha256": "38f2060da64715c95472ad81819e34406a6602c476c7385720d2f63ce7400827",
+      "source": "https://query2.finance.yahoo.com/v8/finance/chart/INTC?period1=1388534400&period2=1795824000&interval=1d&events=div%2Csplits%2CcapitalGains&includeAdjustedClose=true"
+    },
+    {
+      "path": "raw/YH-IWM-daily.json",
+      "sha256": "bd0f97aa033ef10f398435cf5366f53c8c8243217627c5a21753934d0ee33934",
+      "source": "https://query2.finance.yahoo.com/v8/finance/chart/IWM?period1=1388534400&period2=1795824000&interval=1d&events=div%2Csplits%2CcapitalGains&includeAdjustedClose=true"
+    },
+    {
+      "path": "raw/YH-JNJ-daily.json",
+      "sha256": "861646f39fbd9ec65640d31021880af1cc71dbdb3272ed6f9e7890e5cca7ad4c",
+      "source": "https://query2.finance.yahoo.com/v8/finance/chart/JNJ?period1=1388534400&period2=1795824000&interval=1d&events=div%2Csplits%2CcapitalGains&includeAdjustedClose=true"
+    },
+    {
+      "path": "raw/YH-JPM-daily.json",
+      "sha256": "ad36c82b8daa55aceb8c9170aa9d9c60bd31d10c0108fe5d9fb3583fb4aaa95c",
+      "source": "https://query2.finance.yahoo.com/v8/finance/chart/JPM?period1=1388534400&period2=1795824000&interval=1d&events=div%2Csplits%2CcapitalGains&includeAdjustedClose=true"
+    },
+    {
+      "path": "raw/YH-KO-daily.json",
+      "sha256": "b6a828002c32b6bef28e6237f360cd4a2f6c2886254f80b99dbc2eabda5495bf",
+      "source": "https://query2.finance.yahoo.com/v8/finance/chart/KO?period1=1388534400&period2=1795824000&interval=1d&events=div%2Csplits%2CcapitalGains&includeAdjustedClose=true"
+    },
+    {
+      "path": "raw/YH-MCD-daily.json",
+      "sha256": "63170a9996fdb76a5dc897bdba66957c0278c172ff651463aef0f950fc814433",
+      "source": "https://query2.finance.yahoo.com/v8/finance/chart/MCD?period1=1388534400&period2=1795824000&interval=1d&events=div%2Csplits%2CcapitalGains&includeAdjustedClose=true"
+    },
+    {
+      "path": "raw/YH-MMM-daily.json",
+      "sha256": "95edb68be57d5bd0c16df5355de8d93b0019059a19cd9683b90f7d9c92a92a42",
+      "source": "https://query2.finance.yahoo.com/v8/finance/chart/MMM?period1=1388534400&period2=1795824000&interval=1d&events=div%2Csplits%2CcapitalGains&includeAdjustedClose=true"
+    },
+    {
+      "path": "raw/YH-MRK-daily.json",
+      "sha256": "f28bc63b999fb3c8dc2ea62ac10cf3eef6742e61078edb3339003af8a6d25da7",
+      "source": "https://query2.finance.yahoo.com/v8/finance/chart/MRK?period1=1388534400&period2=1795824000&interval=1d&events=div%2Csplits%2CcapitalGains&includeAdjustedClose=true"
+    },
+    {
+      "path": "raw/YH-MSFT-daily.json",
+      "sha256": "5d1900ef950adb6618569c44ba5f89d10075ffcecb2748a3ea69eb81a0dc7d19",
+      "source": "https://query2.finance.yahoo.com/v8/finance/chart/MSFT?period1=1388534400&period2=1795824000&interval=1d&events=div%2Csplits%2CcapitalGains&includeAdjustedClose=true"
+    },
+    {
+      "path": "raw/YH-NKE-daily.json",
+      "sha256": "7f58d8c37065c0f5d09da04fb30c2c376ac5e5b5fcb72a173e35920274d32d6b",
+      "source": "https://query2.finance.yahoo.com/v8/finance/chart/NKE?period1=1388534400&period2=1795824000&interval=1d&events=div%2Csplits%2CcapitalGains&includeAdjustedClose=true"
+    },
+    {
+      "path": "raw/YH-NVDA-5m.json",
+      "sha256": "a456876007f46da309d8bc35c1ca5698e7486ffb5f9019252956a5cbfd094a92",
+      "source": "https://query1.finance.yahoo.com/v8/finance/chart/NVDA?range=1mo&interval=5m&includePrePost=false"
+    },
+    {
+      "path": "raw/YH-NVDA-daily.json",
+      "sha256": "1785e3f51a4677bac3271fbadab6287ef480ab5d2a2b873088ef12b8cf8e1cee",
+      "source": "https://query2.finance.yahoo.com/v8/finance/chart/NVDA?period1=1388534400&period2=1795824000&interval=1d&events=div%2Csplits%2CcapitalGains&includeAdjustedClose=true"
+    },
+    {
+      "path": "raw/YH-PFE-daily.json",
+      "sha256": "0bff4aeb03c2e497e73f62b5c00015f7e83c0e99e2e833b252d95c11872af90e",
+      "source": "https://query2.finance.yahoo.com/v8/finance/chart/PFE?period1=1388534400&period2=1795824000&interval=1d&events=div%2Csplits%2CcapitalGains&includeAdjustedClose=true"
+    },
+    {
+      "path": "raw/YH-PG-daily.json",
+      "sha256": "bef505b72956a6ab1ec02955a4ee48bbab7e5d82bc3f14305dddaf4e364cff6a",
+      "source": "https://query2.finance.yahoo.com/v8/finance/chart/PG?period1=1388534400&period2=1795824000&interval=1d&events=div%2Csplits%2CcapitalGains&includeAdjustedClose=true"
+    },
+    {
+      "path": "raw/YH-QQQ-5m.json",
+      "sha256": "79a15ea81dec5f1a90daa4506db4909faba03583652dbe4c50fe2127e8aeca15",
+      "source": "https://query1.finance.yahoo.com/v8/finance/chart/QQQ?range=1mo&interval=5m&includePrePost=false"
+    },
+    {
+      "path": "raw/YH-QQQ-daily.json",
+      "sha256": "ab43564972ca483c50a10cfcd3f2c7b4594cd91861a785431540f60b8fc0e23e",
+      "source": "https://query2.finance.yahoo.com/v8/finance/chart/QQQ?period1=1388534400&period2=1795824000&interval=1d&events=div%2Csplits%2CcapitalGains&includeAdjustedClose=true"
+    },
+    {
+      "path": "raw/YH-RSP-daily.json",
+      "sha256": "f65871b1060d4b9b1659fd535b2dc153125f686a9a9356687eab3838eebab4e7",
+      "source": "https://query2.finance.yahoo.com/v8/finance/chart/RSP?period1=1388534400&period2=1795824000&interval=1d&events=div%2Csplits%2CcapitalGains&includeAdjustedClose=true"
+    },
+    {
+      "path": "raw/YH-RTX-daily.json",
+      "sha256": "8fdacd5ab798048b09d95b51103b4bcecbaab2b0862b6f77aea8ec1edc9ccde2",
+      "source": "https://query2.finance.yahoo.com/v8/finance/chart/RTX?period1=1388534400&period2=1795824000&interval=1d&events=div%2Csplits%2CcapitalGains&includeAdjustedClose=true"
+    },
+    {
+      "path": "raw/YH-SLV-daily.json",
+      "sha256": "f6370b93446096f94a0550453a77ffc692d3d359219b93ddfa8f229423706a53",
+      "source": "https://query2.finance.yahoo.com/v8/finance/chart/SLV?period1=1388534400&period2=1795824000&interval=1d&events=div%2Csplits%2CcapitalGains&includeAdjustedClose=true"
+    },
+    {
+      "path": "raw/YH-SMH-daily.json",
+      "sha256": "5874d024af3a86ef66b97f5d8c7e734ddcff042e8ca037bfc46211d6753e078d",
+      "source": "https://query2.finance.yahoo.com/v8/finance/chart/SMH?period1=1388534400&period2=1795824000&interval=1d&events=div%2Csplits%2CcapitalGains&includeAdjustedClose=true"
+    },
+    {
+      "path": "raw/YH-SOXX-daily.json",
+      "sha256": "a2291e2b781f9240e5986bf674a673a177015606c4d4e7e69009fa4d2d8c1111",
+      "source": "https://query2.finance.yahoo.com/v8/finance/chart/SOXX?period1=1388534400&period2=1795824000&interval=1d&events=div%2Csplits%2CcapitalGains&includeAdjustedClose=true"
+    },
+    {
+      "path": "raw/YH-SPY-5m.json",
+      "sha256": "10ff3ed0c7100e03395c21df5b45856fc3f198802a07bcf78b3356f2108c0402",
+      "source": "https://query1.finance.yahoo.com/v8/finance/chart/SPY?range=1mo&interval=5m&includePrePost=false"
+    },
+    {
+      "path": "raw/YH-SPY-daily.json",
+      "sha256": "ce70a8a78786930ea5f1093f5327bc30007c4317e43d779b1eae26a161d6b88d",
+      "source": "https://query2.finance.yahoo.com/v8/finance/chart/SPY?period1=1388534400&period2=1795824000&interval=1d&events=div%2Csplits%2CcapitalGains&includeAdjustedClose=true"
+    },
+    {
+      "path": "raw/YH-T-daily.json",
+      "sha256": "114ea6413aa3248ca4334878f896a1ae47fe4d531553a19221331fdc2e720c0e",
+      "source": "https://query2.finance.yahoo.com/v8/finance/chart/T?period1=1388534400&period2=1795824000&interval=1d&events=div%2Csplits%2CcapitalGains&includeAdjustedClose=true"
+    },
+    {
+      "path": "raw/YH-TLT-daily.json",
+      "sha256": "f613d8521361358acc05ce45cf777eca5c12455751128bff149515ca859cee71",
+      "source": "https://query2.finance.yahoo.com/v8/finance/chart/TLT?period1=1388534400&period2=1795824000&interval=1d&events=div%2Csplits%2CcapitalGains&includeAdjustedClose=true"
+    },
+    {
+      "path": "raw/YH-TRV-daily.json",
+      "sha256": "ae31c981722809e07643ea3bb60af6347dce686ef395bea5393653b392ca18f3",
+      "source": "https://query2.finance.yahoo.com/v8/finance/chart/TRV?period1=1388534400&period2=1795824000&interval=1d&events=div%2Csplits%2CcapitalGains&includeAdjustedClose=true"
+    },
+    {
+      "path": "raw/YH-UEC-daily.json",
+      "sha256": "d811dd4dd3154c64e307c4f02eef3182f91fb2cda1cab363af24a6027e2c9f1e",
+      "source": "https://query2.finance.yahoo.com/v8/finance/chart/UEC?period1=1388534400&period2=1795824000&interval=1d&events=div%2Csplits%2CcapitalGains&includeAdjustedClose=true"
+    },
+    {
+      "path": "raw/YH-UNH-daily.json",
+      "sha256": "b6d6d93b79e061cdc28fcb76ab0850d5cd8398a1cd7cf99fbd5fca8d2389c1df",
+      "source": "https://query2.finance.yahoo.com/v8/finance/chart/UNH?period1=1388534400&period2=1795824000&interval=1d&events=div%2Csplits%2CcapitalGains&includeAdjustedClose=true"
+    },
+    {
+      "path": "raw/YH-V-daily.json",
+      "sha256": "24415f3168a33858bbc93683427df9b69b13fa7a86bbca8a5d330cda6fe9c71b",
+      "source": "https://query2.finance.yahoo.com/v8/finance/chart/V?period1=1388534400&period2=1795824000&interval=1d&events=div%2Csplits%2CcapitalGains&includeAdjustedClose=true"
+    },
+    {
+      "path": "raw/YH-VZ-daily.json",
+      "sha256": "7cd52167adb284b11e66b85dcb417148ebee1e6a87ad5397dd2a0f67a015a886",
+      "source": "https://query2.finance.yahoo.com/v8/finance/chart/VZ?period1=1388534400&period2=1795824000&interval=1d&events=div%2Csplits%2CcapitalGains&includeAdjustedClose=true"
+    },
+    {
+      "path": "raw/YH-WBD-check.json",
+      "sha256": "343ddcf72f198f18c0255be777b853074da585a13a4eae8bf38618127079e723",
+      "source": "https://query2.finance.yahoo.com/v8/finance/chart/WBD?period1=1388534400&period2=1795824000&interval=1d&events=div%2Csplits%2CcapitalGains&includeAdjustedClose=true"
+    },
+    {
+      "path": "raw/YH-WMT-daily.json",
+      "sha256": "64cf5087f4100ecfc7790dd2c741f1064290cc1fdfe7e01bef36b544eeca527a",
+      "source": "https://query2.finance.yahoo.com/v8/finance/chart/WMT?period1=1388534400&period2=1795824000&interval=1d&events=div%2Csplits%2CcapitalGains&includeAdjustedClose=true"
+    },
+    {
+      "path": "raw/YH-XOM-daily.json",
+      "sha256": "6650ba030349ba0ba62652ba273ce118ce9044301052f62cb5b30eb9f085c3ce",
+      "source": "https://query2.finance.yahoo.com/v8/finance/chart/XOM?period1=1388534400&period2=1795824000&interval=1d&events=div%2Csplits%2CcapitalGains&includeAdjustedClose=true"
+    }
+  ],
+  "normalized_artifacts": [
+    {
+      "path": "ai_context_events.csv",
+      "sha256": "fe04316ccf08519b608ded097b0a72fde1d397f5e33ed69180872544cf19ed1f"
+    },
+    {
+      "path": "corporate_actions.csv",
+      "sha256": "933e1ace048b5f99d9568c892fc8e60ad96a975565845e2096b2994d795f3187"
+    },
+    {
+      "path": "coverage.csv",
+      "sha256": "9cc83950cf871c190e97d369fcf216af857e9ac73b166b21ba57589950fea9d4"
+    },
+    {
+      "path": "daily_prices.csv",
+      "sha256": "a805c2c966913dcbfad133452ca68162b918ca565a176f37406e6c5e56398dce"
+    },
+    {
+      "path": "daily_yahoo_reference.csv",
+      "sha256": "cf11a40a86d31bb782726f5953324434c918d4504c984fc62a0c36a7e1d37063"
+    },
+    {
+      "path": "dow2014_members.csv",
+      "sha256": "74e6d825fc72e9f8027962d7eca99d5ea31efaa7a22dace796cf1a7ab4d28aaa"
+    },
+    {
+      "path": "fomc_dates.csv",
+      "sha256": "3ce8ea211b406efccd3f7f861e4d96e55fd1e69d5089b36930515d0c7a5e4056"
+    },
+    {
+      "path": "fx_fed_reference.csv",
+      "sha256": "20c5aaff6e56afd248d46a4262a0c158131ce399f47f75b1e0278fb6c901a71e"
+    },
+    {
+      "path": "intraday_5m.csv",
+      "sha256": "3f341a25e879de9f12227f3b5742b16e1d3d313e3524d26b3ca26936496429d4"
+    },
+    {
+      "path": "market_daily.csv",
+      "sha256": "7462d04c5bbb793f2af355af02698b8785895d7ebda41c049879b211e10b0dba"
+    },
+    {
+      "path": "qa_counts.csv",
+      "sha256": "15215314caf5a13d32c03c666fc9175af52c6f7fdbf97bf87b55ed54cdb64ba9"
+    },
+    {
+      "path": "sec_filing_events.csv",
+      "sha256": "18d9913098b2edff13bc6aff97da8d54b7bd151fd728f1f592461074b643bf8f"
+    },
+    {
+      "path": "sec_fundamentals.csv",
+      "sha256": "560475c70e083cb6787df88dbea5066a7fedc1cbfcdd19a0093878e2ff79b072"
+    },
+    {
+      "path": "sec_issuers.csv",
+      "sha256": "aae2a570ea1a36a51637a95baede3a00831fac5d484d8097601c06dda45cbb0b"
+    },
+    {
+      "path": "sec_qa.csv",
+      "sha256": "c454f72a6529db08b834de5e30b0664055ea5b22d8d681a61ec2b561b06c8794"
+    }
+  ]
+}
