@@ -3,7 +3,16 @@ import { Currency, type Asset } from '../types';
 import type { ReferenceChange } from '../types/referenceChange';
 import { computeAssetMetrics } from '../utils/portfolioMetrics';
 import { buildPortfolioOwnerGroups } from '../utils/portfolioOwnerGroups';
-import { calculateReferenceChange, compareReferenceChanges, findReferenceClose } from '../utils/referenceChange';
+import { calculateReferenceChange, compareReferenceChanges, findReferenceClose, referenceDateFromDays } from '../utils/referenceChange';
+
+const seoulMidnight = new Date('2026-12-02T15:00:00Z');
+assert.equal(referenceDateFromDays('7', seoulMidnight), '2026-11-26');
+assert.equal(referenceDateFromDays(' 01 ', seoulMidnight), '2026-12-02');
+assert.equal(referenceDateFromDays('1', new Date('2026-12-02T14:59:59Z')), '2026-12-01');
+assert.equal(referenceDateFromDays('1', new Date('2024-03-01T00:00:00Z')), '2024-02-29');
+for (const input of ['', '0', '-7', '1.5', '1e2', '2026-12-03', '9999999999999999']) {
+  assert.equal(referenceDateFromDays(input, seoulMidnight), null, input);
+}
 
 const now = new Date('2026-12-03T07:30:00Z');
 const closes = {

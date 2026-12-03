@@ -12,8 +12,12 @@ export interface ReferenceChangeValueProps {
   change?: ReferenceChange;
   showLabel?: boolean;
 }
-export interface PortfolioReferenceHistory {
+export interface PortfolioReferenceRequest {
   date: string;
+}
+
+export interface PortfolioReferenceHistory {
+  request: PortfolioReferenceRequest;
   stockKey: string;
   cryptoKey: string;
   stock: Record<string, { data?: Record<string, number> }>;

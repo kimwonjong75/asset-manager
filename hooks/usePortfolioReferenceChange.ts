@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { Asset } from '../types';
 import { isBaseType } from '../types/category';
-import type { PortfolioReferenceHistory, ReferenceChange } from '../types/referenceChange';
+import type { PortfolioReferenceHistory, PortfolioReferenceRequest, ReferenceChange } from '../types/referenceChange';
 import {
   convertTickerForAPI, fetchCryptoHistoricalPrices, fetchStockHistoricalPrices, isCryptoExchange,
   type HistoricalPriceResult,
@@ -15,7 +15,8 @@ const log = createLogger('usePortfolioReferenceChange');
 const LOOKBACK_DAYS = 30;
 const EMPTY_HISTORY: Record<string, HistoricalPriceResult> = {};
 
-export function usePortfolioReferenceChange(assets: Asset[], date: string) {
+export function usePortfolioReferenceChange(assets: Asset[], request: PortfolioReferenceRequest | null) {
+  const date = request?.date ?? '';
   const today = todayInTz('Asia/Seoul', new Date());
   const activeDate = /^\d{4}-\d{2}-\d{2}$/.test(date) && addIsoDays(date, 0) === date && date <= today ? date : '';
   const targets = useMemo(() => assets
@@ -29,12 +30,14 @@ export function usePortfolioReferenceChange(assets: Asset[], date: string) {
   const stockKey = tickerKey(false);
   const cryptoKey = tickerKey(true);
   const [loaded, setLoaded] = useState<PortfolioReferenceHistory>();
-  const result = loaded?.date === activeDate && loaded.stockKey === stockKey && loaded.cryptoKey === cryptoKey ? loaded : undefined;
+  const result = activeDate && loaded?.request === request && loaded.stockKey === stockKey && loaded.cryptoKey === cryptoKey
+    ? loaded : undefined;
 
   useEffect(() => {
-    if (!activeDate || (!stockKey && !cryptoKey)) return;
+    if (!request || !activeDate || (!stockKey && !cryptoKey)) return;
     let cancelled = false;
-    const start = addIsoDays(activeDate, -LOOKBACK_DAYS);
+    const lookback = addIsoDays(activeDate, -LOOKBACK_DAYS);
+    const start = lookback < '0001-01-01' ? '0001-01-01' : lookback;
     const end = addIsoDays(activeDate, 1);
     const asOf = new Date();
     const fallback = (error: unknown) => {
@@ -45,10 +48,10 @@ export function usePortfolioReferenceChange(assets: Asset[], date: string) {
       stockKey ? fetchStockHistoricalPrices(stockKey.split('\n'), start, end).catch(fallback) : EMPTY_HISTORY,
       cryptoKey ? fetchCryptoHistoricalPrices(cryptoKey.split('\n'), start, end).catch(fallback) : EMPTY_HISTORY,
     ]).then(([stock, crypto]) => {
-      if (!cancelled) setLoaded({ date: activeDate, stockKey, cryptoKey, stock, crypto, asOf });
+      if (!cancelled) setLoaded({ request, stockKey, cryptoKey, stock, crypto, asOf });
     });
     return () => { cancelled = true; };
-  }, [activeDate, stockKey, cryptoKey]);
+  }, [request, activeDate, stockKey, cryptoKey]);
 
   const changes = useMemo(() => {
     const byId = new Map<string, ReferenceChange>();
@@ -68,5 +71,5 @@ export function usePortfolioReferenceChange(assets: Asset[], date: string) {
     return byId;
   }, [activeDate, result, targets]);
 
-  return { today, activeDate, changes, loading: Boolean(activeDate && (stockKey || cryptoKey) && !result) };
+  return { activeDate, changes, loading: Boolean(activeDate && (stockKey || cryptoKey) && !result) };
 }

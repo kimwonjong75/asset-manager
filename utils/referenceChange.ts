@@ -3,6 +3,17 @@ import type { MarketTz } from '../types/todayTurtle';
 import type { SortDirection } from '../types/ui';
 import { addIsoDays, isSessionBarConfirmed, marketLocalDate, todayInTz } from './todayTurtle';
 
+export function referenceDateFromDays(input: string, now: Date): string | null {
+  const text = input.trim();
+  const days = Number(text);
+  if (!/^\d+$/.test(text) || !Number.isSafeInteger(days) || days < 1) return null;
+  const today = todayInTz('Asia/Seoul', now);
+  const midnight = Date.parse(`${today}T00:00:00Z`);
+  const date = new Date(midnight - days * 86_400_000);
+  if (!Number.isFinite(date.getTime()) || date.getUTCFullYear() < 1) return null;
+  return date.toISOString().slice(0, 10);
+}
+
 export function findReferenceClose(
   closes: Record<string, number> | undefined, date: string, market: MarketTz, now: Date,
 ): ReferenceClose | undefined {

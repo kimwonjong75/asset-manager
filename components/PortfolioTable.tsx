@@ -27,6 +27,8 @@ import { Currency } from '../types';
 import { buildTurtlePositionViews, computeTurtleRiskGauge } from '../utils/turtlePositionView';
 import { useTurtleHoldings } from '../hooks/useTurtleHoldings';
 import { usePortfolioReferenceChange } from '../hooks/usePortfolioReferenceChange';
+import type { PortfolioReferenceRequest } from '../types/referenceChange';
+import { referenceDateFromDays } from '../utils/referenceChange';
 import TurtleRiskGauge from './portfolio-table/TurtleRiskGauge';
 import ActionMenu, { type ActionMenuEntry, type ActionMenuItem } from './common/ActionMenu';
 import { applyBulkAssetPatch, buildTurtleCandidateRegistration, type BulkAssetPatch } from '../utils/bulkAssetOps';
@@ -104,7 +106,9 @@ const PortfolioTable: React.FC<PortfolioTableProps> = ({
   const [viewMenuOpen, setViewMenuOpen] = useState(false);
   const viewMenuRef = useRef<HTMLButtonElement>(null);
   const [columnSettingsOpen, setColumnSettingsOpen] = useState(false);
-  const [referenceDate, setReferenceDate] = useState('');
+  const [referenceDays, setReferenceDays] = useState('');
+  const [referenceRequest, setReferenceRequest] = useState<PortfolioReferenceRequest | null>(null);
+  const [referenceInputInvalid, setReferenceInputInvalid] = useState(false);
 
   // 실패 목록이 비면 '실패만 보기' 해제 — 렌더 중 상태 조정(수렴 조건부, effect 안 setState 금지 규칙 준수)
   const failedCount = failedIds?.size ?? 0;
@@ -118,7 +122,7 @@ const PortfolioTable: React.FC<PortfolioTableProps> = ({
 
   // Context에서 가져오기
   const { derived, ui, actions, data } = usePortfolio();
-  const reference = usePortfolioReferenceChange(data.assets, referenceDate);
+  const reference = usePortfolioReferenceChange(data.assets, referenceRequest);
   const showReferenceChange = Boolean(reference.activeDate);
   const [selectionOwner, setSelectionOwner] = useState(ui.accountView);
   if (selectionOwner !== ui.accountView) {
@@ -166,11 +170,24 @@ const PortfolioTable: React.FC<PortfolioTableProps> = ({
     plBasis: data.valuationSettings.plBasis,
   });
 
-  const handleReferenceDateChange = (date: string) => {
-    if (date > reference.today) return;
-    setReferenceDate(date);
-    if (!date && sortConfig?.key === 'referenceChange') clearSort();
-    if (date) requestSort('referenceChange', sortConfig?.key === 'referenceChange' ? sortConfig.direction : 'descending');
+  const clearReference = () => {
+    setReferenceDays('');
+    setReferenceRequest(null);
+    setReferenceInputInvalid(false);
+    if (sortConfig?.key === 'referenceChange') clearSort();
+  };
+
+  const handleReferenceSubmit = (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!referenceDays.trim()) {
+      clearReference();
+      return;
+    }
+    const date = referenceDateFromDays(referenceDays, new Date());
+    setReferenceInputInvalid(date === null);
+    if (date === null) return;
+    setReferenceRequest({ date });
+    requestSort('referenceChange', sortConfig?.key === 'referenceChange' ? sortConfig.direction : 'descending');
   };
 
   // ── 필터 스냅샷(스마트 필터 + 경보 종목만 + 계획 없는 투더문) — 빠른 보기 프리셋은 이 3축을 **대체** ──
@@ -580,10 +597,10 @@ const PortfolioTable: React.FC<PortfolioTableProps> = ({
             </Button>
           </div>
         ) : (
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 lg:flex-nowrap">
             <h2 className="hidden lg:block text-xl font-bold text-white whitespace-nowrap mr-2">포트폴리오 현황</h2>
             {onSearchChange && (
-              <div className="relative min-w-0 flex-1 sm:flex-none">
+              <div className="relative min-w-28 flex-1 sm:max-w-64">
                 <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" aria-hidden="true" />
                 <input
                   type="search"
@@ -591,7 +608,7 @@ const PortfolioTable: React.FC<PortfolioTableProps> = ({
                   onChange={(e) => onSearchChange(e.target.value)}
                   placeholder="종목 검색"
                   aria-label="포트폴리오 검색"
-                  className="w-full sm:w-64 min-h-9 bg-gray-700 border border-gray-600 rounded-md py-1.5 pl-9 pr-9 text-white text-sm focus:outline-none focus:ring-2 focus:ring-primary"
+                  className="w-full min-h-9 bg-gray-700 border border-gray-600 rounded-md py-1.5 pl-9 pr-9 text-white text-sm focus:outline-none focus:ring-2 focus:ring-primary"
                 />
                 {searchQuery && (
                   <button
@@ -620,6 +637,35 @@ const PortfolioTable: React.FC<PortfolioTableProps> = ({
               </select>
               <ChevronDown className="pointer-events-none absolute right-2 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" aria-hidden="true" />
             </div>
+            <form onSubmit={handleReferenceSubmit} className="order-1 inline-flex shrink-0 items-center gap-1.5 lg:order-none">
+              <label className="inline-flex items-center gap-1.5 whitespace-nowrap text-sm text-gray-200">
+                기준일
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  enterKeyHint="search"
+                  aria-label="기준일까지 거슬러 갈 일수"
+                  aria-invalid={referenceInputInvalid}
+                  placeholder="7"
+                  value={referenceDays}
+                  onChange={e => { setReferenceDays(e.target.value); setReferenceInputInvalid(false); }}
+                  className="min-h-9 w-14 rounded-md border border-gray-600 bg-gray-700 px-2 text-sm tabular-nums text-white focus:outline-none focus:ring-2 focus:ring-primary"
+                />
+                일 전
+              </label>
+              {(referenceDays || showReferenceChange) && (
+                <button
+                  type="button"
+                  aria-label="기준일 해제"
+                  title="기준일 해제"
+                  onClick={clearReference}
+                  className="focus-ring inline-flex min-h-9 min-w-8 items-center justify-center rounded text-gray-400 hover:text-white"
+                >
+                  <X className="h-4 w-4" aria-hidden="true" />
+                </button>
+              )}
+            </form>
+            <div className="order-1 shrink-0 whitespace-nowrap lg:order-none"><OwnerTradeHistory /></div>
             <div className="ml-auto shrink-0">
               <Button
                 ref={viewMenuRef}
@@ -660,45 +706,30 @@ const PortfolioTable: React.FC<PortfolioTableProps> = ({
           </div>
         )}
 
-        <div className="mt-2 flex flex-wrap items-center gap-2">
-          <label className="inline-flex items-center gap-2 text-sm text-gray-200">
-            기준일
-            <input
-              type="date"
-              value={referenceDate}
-              max={reference.today}
-              onChange={e => handleReferenceDateChange(e.target.value)}
-              className="min-h-9 rounded-md border border-gray-600 bg-gray-700 px-2 text-sm text-white [color-scheme:dark] focus:outline-none focus:ring-2 focus:ring-primary"
-            />
-          </label>
-          {showReferenceChange && (
-            <>
-              <Button variant="ghost" onClick={() => handleReferenceDateChange('')}>기준일 해제</Button>
-              <div className="flex flex-wrap gap-1.5 md:hidden" role="group" aria-label="기준일 대비 정렬">
-                <Button
-                  variant={sortConfig?.key === 'referenceChange' && sortConfig.direction === 'descending' ? 'primary' : 'secondary'}
-                  aria-pressed={sortConfig?.key === 'referenceChange' && sortConfig.direction === 'descending'}
-                  onClick={() => requestSort('referenceChange', 'descending')}
-                >많이 오른 순</Button>
-                <Button
-                  variant={sortConfig?.key === 'referenceChange' && sortConfig.direction === 'ascending' ? 'primary' : 'secondary'}
-                  aria-pressed={sortConfig?.key === 'referenceChange' && sortConfig.direction === 'ascending'}
-                  onClick={() => requestSort('referenceChange', 'ascending')}
-                >많이 내린 순</Button>
-              </div>
-              {reference.loading && <span role="status" className="text-xs text-gray-400">기준일 종가 조회 중</span>}
-            </>
-          )}
-        </div>
+        {referenceInputInvalid && <p role="alert" className="mt-2 text-xs text-warning">조회할 일수를 1 이상의 정수로 입력하세요.</p>}
+        {reference.loading && <p role="status" className="mt-2 text-xs text-gray-400">기준일 종가 조회 중</p>}
+        {showReferenceChange && (
+          <div className="mt-2 flex flex-wrap gap-1.5 md:hidden" role="group" aria-label="기준일 대비 정렬">
+            <Button
+              variant={sortConfig?.key === 'referenceChange' && sortConfig.direction === 'descending' ? 'primary' : 'secondary'}
+              aria-pressed={sortConfig?.key === 'referenceChange' && sortConfig.direction === 'descending'}
+              onClick={() => requestSort('referenceChange', 'descending')}
+            >많이 오른 순</Button>
+            <Button
+              variant={sortConfig?.key === 'referenceChange' && sortConfig.direction === 'ascending' ? 'primary' : 'secondary'}
+              aria-pressed={sortConfig?.key === 'referenceChange' && sortConfig.direction === 'ascending'}
+              onClick={() => requestSort('referenceChange', 'ascending')}
+            >많이 내린 순</Button>
+          </div>
+        )}
 
         {/* 빠른 보기 프리셋 — 패널 접힘과 무관하게 항상 노출. 활성 칩 재클릭 = 해제 */}
-        <div className="mt-2 flex flex-wrap items-center justify-end gap-2">
-          {ui.accountView === 'ALL' && <label className="mr-auto inline-flex min-h-10 cursor-pointer items-center gap-2 text-sm text-gray-200">
+        {ui.accountView === 'ALL' && (
+          <label className="mt-2 inline-flex min-h-8 cursor-pointer items-center gap-2 text-sm text-gray-200">
             <input type="checkbox" checked={sharedOnlyActive} onChange={e => { setSelectedIds(new Set()); setShowSharedOnly(e.target.checked); }} />
             함께 보유만
-          </label>}
-          <OwnerTradeHistory />
-        </div>
+          </label>
+        )}
         <div className="mt-2 flex flex-wrap items-center gap-1.5" role="group" aria-label="빠른 보기">
           {TABLE_PRESETS.map(p => {
             const active = activeTablePreset === p.id;
