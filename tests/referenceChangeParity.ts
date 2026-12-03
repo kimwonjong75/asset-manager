@@ -3,7 +3,10 @@ import { Currency, type Asset } from '../types';
 import type { ReferenceChange } from '../types/referenceChange';
 import { computeAssetMetrics } from '../utils/portfolioMetrics';
 import { buildPortfolioOwnerGroups } from '../utils/portfolioOwnerGroups';
-import { calculateReferenceChange, compareReferenceChanges, findReferenceClose, referenceDateFromDays } from '../utils/referenceChange';
+import {
+  calculateReferenceChange, compareReferenceChanges, findReferenceClose, findReusableReferenceClose,
+  referenceCloseKey, referenceDateFromDays, unambiguousReferenceKeys,
+} from '../utils/referenceChange';
 
 const seoulMidnight = new Date('2026-12-02T15:00:00Z');
 assert.equal(referenceDateFromDays('7', seoulMidnight), '2026-11-26');
@@ -28,6 +31,32 @@ assert.deepEqual(findReferenceClose(closes, '2026-12-03', 'KR', now), { date: '2
 assert.deepEqual(findReferenceClose(closes, '2026-12-03', 'US', now), priorClose);
 assert.deepEqual(findReferenceClose(closes, '2026-12-03', 'CRYPTO', now), priorClose);
 assert.equal(findReferenceClose(closes, '2026-11-26', 'KR', now), undefined);
+assert.equal(findReferenceClose({ '2026-10-20': 80 }, '2026-12-03', 'KR', now), undefined);
+
+const series = { closes, startedAt: new Date('2026-12-03T07:10:00Z') };
+assert.deepEqual(findReusableReferenceClose(series, '2026-12-02', 'KR', now), priorClose);
+assert.deepEqual(findReusableReferenceClose(series, '2026-11-29', 'KR', now), { date: '2026-11-27', price: 94 });
+assert.equal(findReusableReferenceClose(series, '2026-12-02', 'KR', new Date('2026-12-03T07:40:00Z')), undefined);
+const intraday = { ...series, startedAt: new Date('2026-12-03T06:59:59Z') };
+const afterClose = new Date('2026-12-03T07:15:00Z');
+assert.equal(findReusableReferenceClose(intraday, '2026-12-03', 'KR', afterClose), undefined);
+assert.deepEqual(findReusableReferenceClose(intraday, '2026-12-02', 'KR', afterClose), priorClose);
+const usIntraday = { ...series, startedAt: new Date('2026-12-02T21:58:00Z') };
+assert.equal(findReusableReferenceClose(usIntraday, '2026-12-02', 'US', new Date('2026-12-02T22:03:00Z')), undefined);
+const cryptoIntraday = { ...series, startedAt: new Date('2026-12-02T23:50:00Z') };
+assert.equal(findReusableReferenceClose(cryptoIntraday, '2026-12-02', 'CRYPTO', new Date('2026-12-03T00:05:00Z')), undefined);
+const missingLatest = { ...series, closes: { '2026-12-02': 100 } };
+assert.equal(findReusableReferenceClose(missingLatest, '2026-12-03', 'KR', now), undefined);
+assert.deepEqual(findReusableReferenceClose({ ...missingLatest, requestedDate: '2026-12-03' }, '2026-12-03', 'KR', now), priorClose);
+
+const etf = referenceCloseKey('ETF', 'AMEX', Currency.USD);
+const alias = referenceCloseKey('ETF', 'NYSE American', Currency.USD);
+const differentMarket = referenceCloseKey('ETF', 'NASDAQ', Currency.USD);
+const differentCurrency = referenceCloseKey('ETF', 'AMEX', Currency.KRW);
+const crypto = referenceCloseKey('ETF', 'Upbit', Currency.KRW);
+assert.equal(etf, alias);
+assert.deepEqual([...unambiguousReferenceKeys([etf, alias, crypto])], [etf, crypto]);
+assert.deepEqual([...unambiguousReferenceKeys([etf, differentMarket, etf, differentCurrency, crypto])], [crypto]);
 
 const gained = calculateReferenceChange(priorClose, 108);
 const lost = calculateReferenceChange(priorClose, 96);
@@ -66,3 +95,7 @@ const differentQuote = holding({ ...base, id: 'two', owner: 'YUSEON' }, lost);
 const groups = buildPortfolioOwnerGroups([first, differentQuote, lower], 'ALL', { key: 'referenceChange', direction: 'descending' });
 assert.deepEqual(groups.map(group => group.holdings[0].ticker), ['LOW', 'ETF']);
 assert.equal(groups[1].referenceChange, undefined);
+const pendingHolding = { ...holding({ ...base, id: 'two', owner: 'YUSEON' }), referenceChangePending: true };
+const [pendingGroup] = buildPortfolioOwnerGroups([first, pendingHolding], 'ALL', null);
+assert.equal(pendingGroup.referenceChange, undefined);
+assert.equal(pendingGroup.referenceChangePending, true);

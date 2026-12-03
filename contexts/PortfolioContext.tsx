@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, useMemo, useEffect, useCallback } from 'react';
-import { applyHoldingPolicyActivations } from '../utils/holdingPolicy';
+import { applyHoldingPolicyActivations, holdingPolicyTurtleSettings, isPolicyReentryWatch } from '../utils/holdingPolicy';
 import {
   Asset,
   Currency,
@@ -510,7 +510,7 @@ export const PortfolioProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   });
 
   // enriched 지표 (Context 레벨에서 한 번만 계산, 관심종목 포함)
-  const { enrichedMap, isLoading: isEnrichedLoading } = useEnrichedIndicators(assets, watchlist, enrichedRefreshVersion);
+  const { enrichedMap, referenceCloseSeries, isLoading: isEnrichedLoading } = useEnrichedIndicators(assets, watchlist, enrichedRefreshVersion);
 
   // EnrichedAsset 목록 생성 (알림 체크용)
   // 수익률 기준이 바뀌면 두 콜백의 identity 가 바뀌고(useCallback deps=[plBasis]),
@@ -804,6 +804,7 @@ export const PortfolioProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       totalValue,
       alertCount,
       enrichedMap,
+      referenceCloseSeries,
       enrichedAssets,
       isEnrichedLoading,
       alertResults,
@@ -1058,10 +1059,10 @@ export const PortfolioProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           if (!watch?.isTurtleCandidate) return { ok: false, reason: 'watch-changed' };
           if (hasDifferentTurtleFillCurrency(watch.exchange, watch.currency)) return { ok: false, reason: 'fill-currency-mismatch' };
           const policy = watch.holdingPolicy;
-          if (policy && (policy.mode !== 'turtle-after-cost' || !policy.armedOn || !watch.turtleWatch ||
+          if (policy && (!isPolicyReentryWatch(watch) || !watch.turtleWatch ||
             input.fillDate <= watch.turtleWatch.soldAt)) return { ok: false, reason: 'watch-changed' };
           const positionId = crypto.randomUUID();
-          const inherited = policy && { ...policy };
+          const inherited = policy && { ...policy, pyramidingEnabled: false };
           if (inherited) delete inherited.confirmedUnitCostKRW;
           const form = {
             ticker: watch.ticker, exchange: watch.exchange, name: watch.name, categoryId: watch.categoryId,
@@ -1075,11 +1076,12 @@ export const PortfolioProvider: React.FC<{ children: React.ReactNode }> = ({ chi
               current.owner !== watch.owner || current.currency !== watch.currency || current.holdingPolicy !== policy || current.turtleWatch?.soldAt !== watch.turtleWatch?.soldAt) {
               return { ok: false, reason: 'watch-changed' };
             }
+            const settings = resolveHoldingsSettings(snapshot.turtleSettings.holdings);
             const result = recordTurtleReentry({
               id: positionId, assetId: asset.id, ticker: asset.ticker, name: asset.name,
               fillDate: input.fillDate, fillPrice: input.fillPrice, quantity: input.quantity, nAtFill: input.nAtFill,
               fxRate: asset.purchaseExchangeRate, donchianHigh: input.donchianHigh,
-              settings: resolveHoldingsSettings(snapshot.turtleSettings.holdings),
+              settings: policy ? holdingPolicyTurtleSettings(settings) : settings,
             });
             return result.ok ? { ok: true, positions: [...snapshot.turtlePositions, result.position] } : result;
           });
@@ -1090,11 +1092,7 @@ export const PortfolioProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         const bought = await handleConfirmBuyMore(input.assetId, input.quantity, input.fillPrice, input.fillDate,
           (snapshot, asset) => {
             if (hasDifferentTurtleFillCurrency(asset.exchange, asset.currency)) return { ok: false, reason: 'fill-currency-mismatch' };
-            const policy = asset.holdingPolicy;
-            if (policy && (policy.mode !== 'turtle-after-cost' || !policy.armedOn ||
-              input.fillDate <= policy.armedOn || policy.pyramidingEnabled !== true)) {
-              return { ok: false, reason: 'policy-blocked' };
-            }
+            if (asset.holdingPolicy) return { ok: false, reason: 'policy-blocked' };
             const position = snapshot.turtlePositions.find(p => p.id === input.positionId &&
               p.assetId === asset.id && p.status === 'open' && p.origin === 'holdings-reentry');
             if (!position) return { ok: false, reason: 'position-missing' };

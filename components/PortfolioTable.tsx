@@ -122,7 +122,7 @@ const PortfolioTable: React.FC<PortfolioTableProps> = ({
 
   // Context에서 가져오기
   const { derived, ui, actions, data } = usePortfolio();
-  const reference = usePortfolioReferenceChange(data.assets, referenceRequest);
+  const reference = usePortfolioReferenceChange(data.assets, referenceRequest, derived.referenceCloseSeries, derived.isEnrichedLoading);
   const showReferenceChange = Boolean(reference.activeDate);
   const [selectionOwner, setSelectionOwner] = useState(ui.accountView);
   if (selectionOwner !== ui.accountView) {
@@ -167,6 +167,7 @@ const PortfolioTable: React.FC<PortfolioTableProps> = ({
     enrichedMap,
     badgePairs,
     referenceChanges: reference.changes,
+    referencePendingIds: reference.pendingIds,
     plBasis: data.valuationSettings.plBasis,
   });
 
@@ -183,10 +184,11 @@ const PortfolioTable: React.FC<PortfolioTableProps> = ({
       clearReference();
       return;
     }
-    const date = referenceDateFromDays(referenceDays, new Date());
+    const requestedAt = new Date();
+    const date = referenceDateFromDays(referenceDays, requestedAt);
     setReferenceInputInvalid(date === null);
     if (date === null) return;
-    setReferenceRequest({ date });
+    setReferenceRequest({ date, requestedAt });
     requestSort('referenceChange', sortConfig?.key === 'referenceChange' ? sortConfig.direction : 'descending');
   };
 
@@ -707,7 +709,7 @@ const PortfolioTable: React.FC<PortfolioTableProps> = ({
         )}
 
         {referenceInputInvalid && <p role="alert" className="mt-2 text-xs text-warning">조회할 일수를 1 이상의 정수로 입력하세요.</p>}
-        {reference.loading && <p role="status" className="mt-2 text-xs text-gray-400">기준일 종가 조회 중</p>}
+        {reference.loading && <p role="status" className="mt-2 text-xs text-gray-400">일부 기준일 종가 확인 중</p>}
         {showReferenceChange && (
           <div className="mt-2 flex flex-wrap gap-1.5 md:hidden" role="group" aria-label="기준일 대비 정렬">
             <Button

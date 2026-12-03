@@ -223,7 +223,7 @@ const PortfolioTableRow: React.FC<PortfolioTableRowProps> = ({
           );
         })}
         {showReferenceChange && (
-          <td className="px-2 py-2 text-right"><ReferenceChangeValue change={asset.referenceChange} /></td>
+          <td className="px-2 py-2 text-right"><ReferenceChangeValue change={asset.referenceChange} pending={asset.referenceChangePending} /></td>
         )}
         <td className="px-4 py-4 text-center">
           <div className="flex items-center justify-center gap-1">

@@ -30,6 +30,7 @@ interface UsePortfolioDataProps {
   enrichedMap?: Map<string, EnrichedIndicatorData>;
   badgePairs?: BadgePairs;
   referenceChanges: ReadonlyMap<string, ReferenceChange>;
+  referencePendingIds: ReadonlySet<string>;
   /** 수익률 기준(설정 → 표시 설정 → 수익률 기준). PortfolioTable이 `data.valuationSettings.plBasis`를 넘긴다. */
   plBasis: PLBasis;
 }
@@ -45,6 +46,7 @@ export const usePortfolioData = ({
   enrichedMap,
   badgePairs,
   referenceChanges,
+  referencePendingIds,
   plBasis,
 }: UsePortfolioDataProps) => {
   const [sortConfig, setSortConfig] = useState<{ key: SortKey; direction: SortDirection } | null>(null);
@@ -67,6 +69,7 @@ export const usePortfolioData = ({
     let enriched: EnrichedAsset[] = assets.map(asset => ({
       ...calculateAssetMetrics(asset, exchangeRates, totalValueKRW),
       referenceChange: referenceChanges.get(asset.id),
+      referenceChangePending: referencePendingIds.has(asset.id),
     }));
 
     if (filterAlerts) {
@@ -155,7 +158,7 @@ export const usePortfolioData = ({
     }
 
     return enriched;
-  }, [assets, sortConfig, totalValueKRW, exchangeRates, filterAlerts, sellAlertDropRate, showFailedOnly, failedIds, enrichedMap, badgePairs, calculateAssetMetrics, referenceChanges]);
+  }, [assets, sortConfig, totalValueKRW, exchangeRates, filterAlerts, sellAlertDropRate, showFailedOnly, failedIds, enrichedMap, badgePairs, calculateAssetMetrics, referenceChanges, referencePendingIds]);
 
   const requestSort = (key: SortKey, direction?: SortDirection) => {
     setSortConfig(previous => ({

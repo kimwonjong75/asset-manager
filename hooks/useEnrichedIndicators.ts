@@ -2,7 +2,8 @@
 // 포트폴리오 전체 종목의 과거 OHLCV를 배치 조회하여 확장 지표(MA 전 기간, RSI, ATR, 52주 신고가/최대거래량, 클라이맥스/디스트리뷰션 메타) 계산
 
 import { useState, useEffect, useRef, useMemo } from 'react';
-import type { Asset, WatchlistItem } from '../types';
+import type { Asset, Currency, WatchlistItem } from '../types';
+import type { EnrichedReferenceResult, ReferenceCloseSeries } from '../types/referenceChange';
 import { createLogger } from '../utils/logger';
 
 const log = createLogger('EnrichedIndicators');
@@ -20,6 +21,7 @@ import type { DistributionDayMeta as SharedDistributionDayMeta } from '../utils/
 import { buildEnrichedIndicator } from '../utils/buildEnrichedIndicator';
 import { shouldRefetchEnrichedAfterPriceRefresh, ENRICHED_REFRESH_TOLERANCE_MS } from '../utils/enrichedRefreshPolicy';
 import { markLoadStage } from '../utils/loadTiming';
+import { referenceCloseKey, unambiguousReferenceKeys } from '../utils/referenceChange';
 
 /** 디스트리뷰션 판정 메타 — 정의는 utils/marketDistribution으로 이동 (지수와 종목 공용) */
 export type DistributionDayMeta = SharedDistributionDayMeta;
@@ -98,6 +100,7 @@ interface TickerItem {
   ticker: string;
   exchange: string;
   categoryId: number;
+  currency?: Currency;
 }
 
 const CACHE_TTL_MS = 10 * 60 * 1000; // 10분
@@ -105,10 +108,10 @@ const CACHE_TTL_MS = 10 * 60 * 1000; // 10분
 // `utils/buildEnrichedIndicator`에 정의됨 (백테스트와 공유)
 
 interface CacheEntry {
-  data: Map<string, EnrichedIndicatorData>;
+  data: EnrichedReferenceResult;
   fetchedAt: number;
   tickerKey: string;
-  /** 이 조회가 요청한 `ticker|exchange` 집합 — 부분집합 재사용 판정용(히스토리가 없어 맵에 빠진 종목도 "요청됨"으로 센다) */
+  /** 조회한 종목·거래소 집합. 히스토리가 없는 종목도 요청된 것으로 센다. */
   requested: Set<string>;
 }
 
@@ -116,8 +119,10 @@ interface InFlightEntry {
   tickerKey: string;
   requested: Set<string>;
   startedAt: number;
-  promise: Promise<Map<string, EnrichedIndicatorData> | null>;
+  promise: Promise<EnrichedReferenceResult | null>;
 }
+
+const EMPTY_ENRICHED: EnrichedReferenceResult = { enrichedMap: new Map(), referenceCloseSeries: new Map() };
 
 let cache: CacheEntry | null = null;
 /** 진행 중인 조회(single-flight) — 같은/상위 집합 요청은 새 요청 대신 이 promise에 붙는다. */
@@ -185,7 +190,7 @@ function alignSeries(
 }
 
 /** 실제 /history 조회 + 지표 계산 (모듈 레벨 — 컴포넌트 생명주기와 무관하게 끝까지 돌아 캐시를 채운다). */
-async function fetchAndComputeEnriched(allTickerItems: TickerItem[]): Promise<Map<string, EnrichedIndicatorData>> {
+async function fetchAndComputeEnriched(allTickerItems: TickerItem[], startedAt: Date): Promise<EnrichedReferenceResult> {
     const days = getRequiredHistoryDaysForOHLCV(); // 52주 + MA200 워밍업 ≈ 440일
     const endDate = new Date().toISOString().split('T')[0];
     const startD = new Date();
@@ -237,6 +242,10 @@ async function fetchAndComputeEnriched(allTickerItems: TickerItem[]): Promise<Ma
       ...stockTickers.map(t => ({ ...t, results: stockResults })),
       ...cryptoTickers.map(t => ({ ...t, results: cryptoResults })),
     ];
+    const referenceItems = allItems.map(({ item, apiTicker }) =>
+      item.currency ? referenceCloseKey(apiTicker, item.exchange, item.currency) : null);
+    const referenceKeys = unambiguousReferenceKeys(referenceItems.filter(key => key !== null));
+    const referenceCloseSeries = new Map<string, ReferenceCloseSeries>();
 
     for (const { item, apiTicker, results } of allItems) {
       const entry = getResultEntry(results, apiTicker);
@@ -245,6 +254,8 @@ async function fetchAndComputeEnriched(allTickerItems: TickerItem[]): Promise<Ma
       if (!priceData || Object.keys(priceData).length === 0) {
         continue;
       }
+      const key = item.currency ? referenceCloseKey(apiTicker, item.exchange, item.currency) : null;
+      if (key && !entry.error && referenceKeys.has(key)) referenceCloseSeries.set(key, { closes: priceData, startedAt });
 
       // 거래량 프록시 적용: 본 자산의 거래량 시계열을 프록시 ticker의 것으로 대체
       const proxyTicker = VOLUME_PROXY_MAP[item.ticker];
@@ -268,7 +279,7 @@ async function fetchAndComputeEnriched(allTickerItems: TickerItem[]): Promise<Ma
       result.set(item.ticker, enriched);
   }
 
-  return result;
+  return { enrichedMap: result, referenceCloseSeries };
 }
 
 function startEnrichedFetch(items: TickerItem[], tickerKey: string): InFlightEntry {
@@ -281,11 +292,11 @@ function startEnrichedFetch(items: TickerItem[], tickerKey: string): InFlightEnt
     startedAt,
     promise: Promise.resolve(null),
   };
-  entry.promise = fetchAndComputeEnriched(items)
+  entry.promise = fetchAndComputeEnriched(items, new Date(startedAt))
     .then(result => {
       if (inFlight === entry) {
         // 빈 결과는 캐시하지 않는다(/history 실패는 {}로 삼켜져 빈 맵이 된다 — 캐시하면 10분간 지표가 비어 보인다)
-        if (result.size > 0) {
+        if (result.enrichedMap.size > 0) {
           cache = { data: result, fetchedAt: Date.now(), tickerKey, requested: entry.requested };
         }
         inFlight = null;
@@ -312,11 +323,8 @@ export function useEnrichedIndicators(
    * 갱신 직후 `invalidateEnrichedCache()`와 함께 이 값을 올린다.
    */
   forceRefreshVersion: number = 0
-): {
-  enrichedMap: Map<string, EnrichedIndicatorData>;
-  isLoading: boolean;
-} {
-  const [enrichedMap, setEnrichedMap] = useState<Map<string, EnrichedIndicatorData>>(new Map());
+): EnrichedReferenceResult & { isLoading: boolean } {
+  const [enriched, setEnriched] = useState(EMPTY_ENRICHED);
   const [isLoading, setIsLoading] = useState(false);
 
   // 포트폴리오 + 관심종목 ticker 통합 (중복 제거)
@@ -325,12 +333,13 @@ export function useEnrichedIndicators(
       ticker: a.ticker,
       exchange: a.exchange,
       categoryId: a.categoryId,
+      currency: a.currency,
     }));
     if (watchlistItems && watchlistItems.length > 0) {
       const existingTickers = new Set(assets.map(a => a.ticker));
       for (const w of watchlistItems) {
         if (!existingTickers.has(w.ticker)) {
-          items.push({ ticker: w.ticker, exchange: w.exchange, categoryId: w.categoryId });
+          items.push({ ticker: w.ticker, exchange: w.exchange, categoryId: w.categoryId, currency: w.currency });
         }
       }
     }
@@ -349,7 +358,8 @@ export function useEnrichedIndicators(
   useEffect(() => {
     const items = itemsRef.current;
     if (items.length === 0) {
-      setEnrichedMap(new Map());
+      setEnriched(EMPTY_ENRICHED);
+      setIsLoading(false);
       return;
     }
 
@@ -359,7 +369,7 @@ export function useEnrichedIndicators(
     const now = Date.now();
     if (cache && (now - cache.fetchedAt) < CACHE_TTL_MS
         && (cache.tickerKey === tickerKey || isSuperset(cache.requested, needed))) {
-      setEnrichedMap(cache.data);
+      setEnriched(cache.data);
       setIsLoading(false);
       markLoadStage('enriched-start');
       markLoadStage('enriched-end');
@@ -375,7 +385,7 @@ export function useEnrichedIndicators(
     setIsLoading(true);
     entry.promise.then(result => {
       if (cancelled) return;
-      if (result) setEnrichedMap(result);
+      if (result) setEnriched(result);
       setIsLoading(false);
     });
 
@@ -384,5 +394,5 @@ export function useEnrichedIndicators(
     };
   }, [tickerKey, forceRefreshVersion]);
 
-  return { enrichedMap, isLoading };
+  return { ...enriched, isLoading };
 }

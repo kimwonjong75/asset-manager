@@ -15,6 +15,7 @@ export interface PortfolioOwnerGroup {
   profitLossKRW: number;
   returnPercentage: number | null;
   referenceChange?: ReferenceChange;
+  referenceChangePending?: boolean;
   allocation: number;
 }
 

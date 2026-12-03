@@ -74,7 +74,7 @@ export default function PortfolioOwnerGroupRow({ group, mobile, showReferenceCha
           <span>평가 {formatKRW(group.currentValueKRW)}</span><span className={pnlClass}>손익 {pnl} · {returns}</span>
         </div>
         {showReferenceChange && (
-          <div className="mt-1 text-xs"><ReferenceChangeValue change={group.referenceChange} showLabel /></div>
+          <div className="mt-1 text-xs"><ReferenceChangeValue change={group.referenceChange} pending={group.referenceChangePending} showLabel /></div>
         )}
       </div>
       {expanded && <div className="border-l-2 border-primary/50">{children}</div>}
@@ -92,7 +92,7 @@ export default function PortfolioOwnerGroupRow({ group, mobile, showReferenceCha
         <td key={c.key} className="break-words px-3 py-2 text-right tabular-nums">{cell(c.key)}</td>
       ))}
       {showReferenceChange && (
-        <td className="px-2 py-2 text-right"><ReferenceChangeValue change={group.referenceChange} /></td>
+        <td className="px-2 py-2 text-right"><ReferenceChangeValue change={group.referenceChange} pending={group.referenceChangePending} /></td>
       )}
       <td className="text-center">{tradeMenu}</td>
     </tr>

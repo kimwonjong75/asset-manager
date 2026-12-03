@@ -1,6 +1,7 @@
 import { Asset, BuyRecord, PortfolioSnapshot, SellRecord, WatchlistItem, ExchangeRates, Currency, BulkUploadResult, AllocationTargets, NewAssetForm } from './index';
 import type { AlertSettings, AlertResult, AlertDataGap } from './alertRules';
 import type { EnrichedIndicatorData } from '../hooks/useEnrichedIndicators';
+import type { ReferenceCloseBatch } from './referenceChange';
 import type { RiskMatrixRow } from '../utils/riskMatrix';
 import type { BackupInfo, BackupSettings } from './backup';
 import type { CategoryStore, CategoryBaseType } from './category';
@@ -163,6 +164,7 @@ export interface DerivedState {
   totalValue: number;
   alertCount: number;
   enrichedMap: Map<string, EnrichedIndicatorData>;
+  referenceCloseSeries: ReferenceCloseBatch;
   /** 메트릭 enrich된 포트폴리오 자산 — 알림/진단이 metrics·indicators까지 필요로 함 (Context 레벨 1회 계산) */
   enrichedAssets: EnrichedAsset[];
   isEnrichedLoading: boolean;

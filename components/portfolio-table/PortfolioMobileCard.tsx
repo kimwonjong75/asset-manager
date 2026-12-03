@@ -208,7 +208,7 @@ const PortfolioMobileCard: React.FC<PortfolioMobileCardProps> = ({
             <span className={getChangeColor(yesterdayChange)}>전일 {yesterdayChange >= 0 ? '+' : ''}{yesterdayChange.toFixed(1)}%</span>
           </div>
           {showReferenceChange && (
-            <div className="mt-1 text-xs"><ReferenceChangeValue change={asset.referenceChange} showLabel /></div>
+            <div className="mt-1 text-xs"><ReferenceChangeValue change={asset.referenceChange} pending={asset.referenceChangePending} showLabel /></div>
           )}
 
         </div>

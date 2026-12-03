@@ -47,6 +47,7 @@ export interface AssetMetrics {
 export interface EnrichedAsset extends Asset {
   metrics: AssetMetrics;
   referenceChange?: ReferenceChange;
+  referenceChangePending?: boolean;
 }
 
 // 포트폴리오 테이블 컬럼 커스터마이징 (데스크탑 전용)

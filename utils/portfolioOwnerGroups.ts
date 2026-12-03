@@ -36,6 +36,7 @@ function summarize(holdings: EnrichedAsset[]): PortfolioOwnerGroup {
     currentValueKRW, purchaseValueKRW, profitLossKRW, allocation,
     returnPercentage: purchaseValueKRW > 0 ? 100 * profitLossKRW / purchaseValueKRW : null,
     referenceChange,
+    referenceChangePending: holdings.some(asset => asset.referenceChangePending),
   };
 }
 
