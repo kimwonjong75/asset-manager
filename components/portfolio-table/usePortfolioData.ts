@@ -6,6 +6,8 @@ import { PortfolioTableProps, SortKey, SortDirection, AssetMetrics, EnrichedAsse
 import { usePortfolioCalculator } from '../../hooks/usePortfolioCalculator';
 import type { EnrichedIndicatorData } from '../../hooks/useEnrichedIndicators';
 import type { PLBasis } from '../../types/valuation';
+import type { ReferenceChange } from '../../types/referenceChange';
+import { compareReferenceChanges } from '../../utils/referenceChange';
 
 /** GC/DC 뱃지 평가에 사용할 알림 룰 페어 (PortfolioTable이 alertSettings에서 추출) */
 export interface BadgePairs {
@@ -27,6 +29,7 @@ interface UsePortfolioDataProps {
   failedIds?: Set<string>;
   enrichedMap?: Map<string, EnrichedIndicatorData>;
   badgePairs?: BadgePairs;
+  referenceChanges: ReadonlyMap<string, ReferenceChange>;
   /** 수익률 기준(설정 → 표시 설정 → 수익률 기준). PortfolioTable이 `data.valuationSettings.plBasis`를 넘긴다. */
   plBasis: PLBasis;
 }
@@ -41,6 +44,7 @@ export const usePortfolioData = ({
   failedIds,
   enrichedMap,
   badgePairs,
+  referenceChanges,
   plBasis,
 }: UsePortfolioDataProps) => {
   const [sortConfig, setSortConfig] = useState<{ key: SortKey; direction: SortDirection } | null>(null);
@@ -60,9 +64,10 @@ export const usePortfolioData = ({
   }, [assets, categories]);
 
   const enrichedAndSortedAssets = useMemo(() => {
-    let enriched: EnrichedAsset[] = assets.map(asset => {
-      return calculateAssetMetrics(asset, exchangeRates, totalValueKRW);
-    });
+    let enriched: EnrichedAsset[] = assets.map(asset => ({
+      ...calculateAssetMetrics(asset, exchangeRates, totalValueKRW),
+      referenceChange: referenceChanges.get(asset.id),
+    }));
 
     if (filterAlerts) {
       enriched = enriched.filter(asset => {
@@ -78,6 +83,7 @@ export const usePortfolioData = ({
     if (sortConfig !== null) {
       enriched.sort((a, b) => {
         const { key, direction } = sortConfig;
+        if (key === 'referenceChange') return compareReferenceChanges(a.referenceChange, b.referenceChange, direction);
 
         // GC/DC 2단계 정렬 — 두 알림 룰의 페어를 모두 평가:
         //   GC 페어로 양수, DC 페어로 음수 → 둘 중 더 최근(절대값 작은) 신호로 정렬
@@ -149,14 +155,15 @@ export const usePortfolioData = ({
     }
 
     return enriched;
-  }, [assets, sortConfig, totalValueKRW, exchangeRates, filterAlerts, sellAlertDropRate, showFailedOnly, failedIds, enrichedMap, badgePairs, calculateAssetMetrics]);
+  }, [assets, sortConfig, totalValueKRW, exchangeRates, filterAlerts, sellAlertDropRate, showFailedOnly, failedIds, enrichedMap, badgePairs, calculateAssetMetrics, referenceChanges]);
 
-  const requestSort = (key: SortKey) => {
-    let direction: SortDirection = 'ascending';
-    if (sortConfig && sortConfig.key === key && sortConfig.direction === 'ascending') {
-      direction = 'descending';
-    }
-    setSortConfig({ key, direction });
+  const requestSort = (key: SortKey, direction?: SortDirection) => {
+    setSortConfig(previous => ({
+      key,
+      direction: direction ?? (previous?.key === key
+        ? (previous.direction === 'ascending' ? 'descending' : 'ascending')
+        : (key === 'referenceChange' ? 'descending' : 'ascending')),
+    }));
   };
   
   const toggleReturnSort = () => {

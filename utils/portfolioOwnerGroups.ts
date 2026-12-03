@@ -3,6 +3,7 @@ import { getAssetOwner, type OwnerFilter } from '../types/owner';
 import type { PortfolioOwnerGroup } from '../types/portfolioOwnerGroup';
 import type { EnrichedAsset, SortDirection, SortKey } from '../types/ui';
 import { hasUnresolvedOwners, sameOwnerInstrument } from './ownerHoldings';
+import { compareReferenceChanges } from './referenceChange';
 
 /** 동일인·미확정 수량은 공동 보유 판정에 쓰지 않는다. */
 export function sharedPortfolioHoldingIds(assets: Asset[]): Set<string> {
@@ -26,10 +27,15 @@ function summarize(holdings: EnrichedAsset[]): PortfolioOwnerGroup {
     profitLossKRW += a.metrics.profitLossKRW;
     allocation += a.metrics.allocation;
   }
+  const firstChange = holdings[0].referenceChange;
+  const referenceChange = firstChange && holdings.every(a =>
+    a.referenceChange?.date === firstChange.date && a.referenceChange.percent === firstChange.percent,
+  ) ? firstChange : undefined;
   return {
     key: JSON.stringify(holdings.map(a => a.id).sort()), holdings, quantities, quantity,
     currentValueKRW, purchaseValueKRW, profitLossKRW, allocation,
     returnPercentage: purchaseValueKRW > 0 ? 100 * profitLossKRW / purchaseValueKRW : null,
+    referenceChange,
   };
 }
 
@@ -40,7 +46,7 @@ export function commonHoldingValue<T extends string | number>(holdings: Enriched
   return holdings.every(a => get(a) === value) ? value : null;
 }
 
-function sortValue(g: PortfolioOwnerGroup, key: Exclude<SortKey, 'maCrossDays'>): number | string | null {
+function sortValue(g: PortfolioOwnerGroup, key: Exclude<SortKey, 'maCrossDays' | 'referenceChange'>): number | string | null {
   const items = g.holdings;
   switch (key) {
     case 'name': return (items.length === 1 ? items[0].customName?.trim() || items[0].name : commonHoldingValue(items, a => a.name) ?? items[0].ticker).toLowerCase();
@@ -79,6 +85,7 @@ export function buildPortfolioOwnerGroups(
   if (view !== 'ALL' || !sort || sort.key === 'maCrossDays' || !groups.some(g => g.holdings.length > 1)) return groups;
   const key = sort.key;
   return groups.sort((a, b) => {
+    if (key === 'referenceChange') return compareReferenceChanges(a.referenceChange, b.referenceChange, sort.direction);
     const first = sortValue(a, key), second = sortValue(b, key);
     if (first === second) return 0;
     if (first === null) return 1;

@@ -18,9 +18,11 @@ import { PIN_STAR } from '../../constants/stateColorLadders';
 import OwnerPositionBadge from './OwnerPositionBadge';
 import HoldingTradeButtons from './HoldingTradeButtons';
 import HoldingPolicyControl from './HoldingPolicyControl';
+import ReferenceChangeValue from './ReferenceChangeValue';
 
 interface PortfolioTableRowProps {
   showTradeButtons?: boolean;
+  showReferenceChange: boolean;
   asset: EnrichedAsset;
   history: PortfolioSnapshot[];
   selectedIds: Set<string>;
@@ -52,6 +54,7 @@ type ExpandEntry = 'plan' | 'review' | null;
 
 const PortfolioTableRow: React.FC<PortfolioTableRowProps> = ({
   showTradeButtons,
+  showReferenceChange,
   asset,
   history,
   selectedIds,
@@ -135,7 +138,7 @@ const PortfolioTableRow: React.FC<PortfolioTableRowProps> = ({
   }
 
   // 양끝 고정 컬럼(체크박스/종목명/액션) 3 + 가시 컬럼 수 = 차트 expand row colSpan
-  const totalColSpan = 3 + visibleColumns.filter(c => c.visible).length;
+  const totalColSpan = 3 + visibleColumns.filter(c => c.visible).length + Number(showReferenceChange);
 
   const menuItems = buildAssetRowMenuItems({
     onEditPolicy,
@@ -219,6 +222,9 @@ const PortfolioTableRow: React.FC<PortfolioTableRowProps> = ({
             </Fragment>
           );
         })}
+        {showReferenceChange && (
+          <td className="px-2 py-2 text-right"><ReferenceChangeValue change={asset.referenceChange} /></td>
+        )}
         <td className="px-4 py-4 text-center">
           <div className="flex items-center justify-center gap-1">
             <button

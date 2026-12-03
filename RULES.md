@@ -147,6 +147,15 @@
 ## 3. 파일/폴더별 책임 범위
 
 ### 보유자별 통합 리스트
+
+- `types/referenceChange.ts`는 기준 종가(`ReferenceClose`), 실제 기준 거래일·등락률(`ReferenceChange`), 조회 결과(`PortfolioReferenceHistory`)를 정의한다. 화면 조회에만 사용한다.
+- `utils/referenceChange.ts`의 `findReferenceClose(closes,date,market,now)`는 지정일 이하의 유효한 최신 완료 종가를 선택한다. `calculateReferenceChange(close,currentPrice,quoteDate?)`는 유한한 양수 원통화 시세로 계산하고 확인된 현재가 거래일이 종가 거래일보다 오래되면 비워 둔다. `compareReferenceChanges(first,second,direction)`는 누락을 항상 마지막에 둔다.
+- `hooks/usePortfolioReferenceChange.ts`의 `usePortfolioReferenceChange(assets,date)`는 한국 날짜로 미래 입력을 막고 `{today,activeDate,changes,loading}`을 반환한다. 현금 제외, 종목 중복 제거 후 주식·코인별 배치로 기준일 이전 30일의 종가를 조회한다(미국 종료일 제외 대응으로 요청 종료일은 기준일 +1일). 이전 요청 결과는 무시하고 시장별 실패는 빈 결과로 처리하며, 알려진 시세 통화가 맞지 않으면 계산하지 않는다.
+- `types/ui.ts`의 `SortKey`와 `EnrichedAsset`에 화면용 `referenceChange`를 둔다. `portfolio-table/usePortfolioData.ts`는 `referenceChanges`를 자산 ID로 붙이고 `requestSort(key,direction?)`에서 기준일 첫 정렬은 내림차순, 방향 생략 후 재클릭은 역순으로 처리한다.
+- `utils/portfolioOwnerGroups.ts`의 `buildPortfolioOwnerGroups(visible,view,sort)`는 실제 기준일과 등락률이 모두 일치하는 보유분만 통합 값을 보여준다. 개인·통합 모두 같은 비교 함수를 쓰며 누락값은 마지막이다. `types/portfolioOwnerGroup.ts`의 통합 행에 표시 값과 `showReferenceChange` 렌더 옵션을 둔다.
+- `PortfolioTable` 상단의 기준일 선택은 처음 많이 오른 순으로 정렬한다. 데스크톱은 기준일 대비 열의 헤더로 역순 전환, 모바일은 두 정렬 버튼으로 같은 상태를 갱신한다. 선택한 날짜는 화면 상태이며 해제 시 기준일 정렬과 임시 열을 제거한다. 임시 열은 컬럼 설정에 저장하지 않으며 펼침·빈 상태의 colspan에 포함한다.
+- `portfolio-table/ReferenceChangeValue.tsx`는 `ReferenceChangeValueProps`의 등락률과 실제 기준 거래일을 표시하고 누락 시 대시를 렌더한다. `PortfolioTableRow`, `PortfolioMobileCard`, `PortfolioOwnerGroupRow`는 `showReferenceChange`가 켜져 있을 때 같은 컴포넌트를 사용한다.
+- `tests/referenceChangeParity.ts`는 휴장일·미완료 일봉·누락 시세·0%·개인/통합 양방향 정렬과 통합 보유분의 값 불일치를 확인한다.
 - 미지정 보유분의 데스크톱 표·모바일 카드와 편집기는 `holdingPolicySuggestion(principalKRW)`로 1천만원 미만/이상 제안을 표시한다. 원가가 미확인이면 확인 후 분류하도록 안내하며 저장은 선택한 사람의 명시적 조작으로만 실행한다. 지정 후 목록에는 제안 대신 해당 방침의 판정이 나온다.
 - `PortfolioTable`은 실제 보유분 ID로 `HoldingPolicyEditor`를 하나만 열고 `PortfolioTableRow`·`PortfolioMobileCard`의 직접 버튼과 공용 `rowMenuItems`의 ‘운용 방침’ 메뉴가 같은 편집기를 사용한다. 운용 방침은 보유자가 확정된 모든 비현금 종목에서 선택·저장할 수 있다. 편집기는 monitoringExclusion으로 터틀 감시 제외 사유를 표시한다. editedHoldingPolicyAssets는 현금의 신규 방침과 보유자·수량 충돌을 막고, OwnerPositionBadge는 공동 미분리 잔고에 분할 후 선택 안내를 표시한다. `columnDefinitions`의 선택형 터틀 상태 열도 방침이 있으면 같은 판정 사유를 쓴다.
 - `HoldingPolicyControl`은 보유자별 방침 버튼과 공통 판정 사유를 표시한다. 홈과 보유종목 카드는 `HoldingPolicyAmounts`로 예상 순매도대금과 잔여 원금을 발송 본문과 같은 형식으로 표시한다. 두 값 중 하나라도 없으면 금액 줄을 생략한다. `HoldingPolicyEditor`는 방침·원금·비용률 칸에 접근성 이름을 붙이며 1천만원 기준은 안내로만 사용한다. HoldingPolicyEditor의 defaultSellCostPct는 PortfolioTable이 터틀 설정에서 전달한다. 비용은 종목 저장값(0 포함), 설정값 순으로 미리 채우며 접힌 변경란에서 수정한다. 잔여 원금은 자동 표시하며 매입 정보가 부족할 때만 직접 입력한다.

@@ -1,4 +1,5 @@
 import { Asset, PortfolioSnapshot, ExchangeRates } from './index';
+import type { ReferenceChange } from './referenceChange';
 
 export interface PortfolioTableProps {
   assets: Asset[];
@@ -21,7 +22,7 @@ export interface PortfolioTableProps {
   exchangeRates: ExchangeRates;
 }
 
-export type SortKey = 'name' | 'purchaseDate' | 'quantity' | 'purchasePrice' | 'currentPrice' | 'returnPercentage' | 'dropFromHigh' | 'yesterdayChange' | 'purchaseValue' | 'currentValue' | 'allocation' | 'profitLoss' | 'profitLossKRW' | 'maCrossDays';
+export type SortKey = 'name' | 'purchaseDate' | 'quantity' | 'purchasePrice' | 'currentPrice' | 'returnPercentage' | 'dropFromHigh' | 'yesterdayChange' | 'purchaseValue' | 'currentValue' | 'allocation' | 'profitLoss' | 'profitLossKRW' | 'maCrossDays' | 'referenceChange';
 export type SortDirection = 'ascending' | 'descending';
 
 export interface AssetMetrics {
@@ -45,6 +46,7 @@ export interface AssetMetrics {
 
 export interface EnrichedAsset extends Asset {
   metrics: AssetMetrics;
+  referenceChange?: ReferenceChange;
 }
 
 // 포트폴리오 테이블 컬럼 커스터마이징 (데스크탑 전용)

@@ -4,6 +4,7 @@ import { EnrichedAsset } from '../../types/ui';
 import StockReviewAccordion from '../stock-review/StockReviewAccordion';
 import TradePlanSection from '../trade-plan/TradePlanSection';
 import { formatOriginalCurrency, formatKRW, formatProfitLoss, getChangeColor } from './utils';
+import ReferenceChangeValue from './ReferenceChangeValue';
 import RowActionMenuButton from '../common/RowActionMenuButton';
 import { clickableProps } from '../common/a11yKeys';
 import { buildAssetRowMenuItems } from './rowMenuItems';
@@ -24,6 +25,7 @@ import { usePortfolio } from '../../contexts/PortfolioContext';
 
 interface PortfolioMobileCardProps {
   showTradeButtons?: boolean;
+  showReferenceChange: boolean;
   asset: EnrichedAsset;
   history: PortfolioSnapshot[];
   onEdit: (asset: Asset) => void;
@@ -50,6 +52,7 @@ interface PortfolioMobileCardProps {
 
 const PortfolioMobileCard: React.FC<PortfolioMobileCardProps> = ({
   showTradeButtons,
+  showReferenceChange,
   asset,
   history,
   onEdit,
@@ -204,6 +207,9 @@ const PortfolioMobileCard: React.FC<PortfolioMobileCardProps> = ({
             <span className={getChangeColor(dropFromHigh)}>고가대비 {dropFromHigh.toFixed(1)}%</span>
             <span className={getChangeColor(yesterdayChange)}>전일 {yesterdayChange >= 0 ? '+' : ''}{yesterdayChange.toFixed(1)}%</span>
           </div>
+          {showReferenceChange && (
+            <div className="mt-1 text-xs"><ReferenceChangeValue change={asset.referenceChange} showLabel /></div>
+          )}
 
         </div>
 

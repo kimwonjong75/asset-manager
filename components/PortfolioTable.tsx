@@ -26,6 +26,7 @@ import { hasResolvableRates } from '../utils/exchangeRateCache';
 import { Currency } from '../types';
 import { buildTurtlePositionViews, computeTurtleRiskGauge } from '../utils/turtlePositionView';
 import { useTurtleHoldings } from '../hooks/useTurtleHoldings';
+import { usePortfolioReferenceChange } from '../hooks/usePortfolioReferenceChange';
 import TurtleRiskGauge from './portfolio-table/TurtleRiskGauge';
 import ActionMenu, { type ActionMenuEntry, type ActionMenuItem } from './common/ActionMenu';
 import { applyBulkAssetPatch, buildTurtleCandidateRegistration, type BulkAssetPatch } from '../utils/bulkAssetOps';
@@ -103,6 +104,7 @@ const PortfolioTable: React.FC<PortfolioTableProps> = ({
   const [viewMenuOpen, setViewMenuOpen] = useState(false);
   const viewMenuRef = useRef<HTMLButtonElement>(null);
   const [columnSettingsOpen, setColumnSettingsOpen] = useState(false);
+  const [referenceDate, setReferenceDate] = useState('');
 
   // 실패 목록이 비면 '실패만 보기' 해제 — 렌더 중 상태 조정(수렴 조건부, effect 안 setState 금지 규칙 준수)
   const failedCount = failedIds?.size ?? 0;
@@ -116,6 +118,8 @@ const PortfolioTable: React.FC<PortfolioTableProps> = ({
 
   // Context에서 가져오기
   const { derived, ui, actions, data } = usePortfolio();
+  const reference = usePortfolioReferenceChange(data.assets, referenceDate);
+  const showReferenceChange = Boolean(reference.activeDate);
   const [selectionOwner, setSelectionOwner] = useState(ui.accountView);
   if (selectionOwner !== ui.accountView) {
     setSelectionOwner(ui.accountView);
@@ -158,8 +162,16 @@ const PortfolioTable: React.FC<PortfolioTableProps> = ({
     failedIds,
     enrichedMap,
     badgePairs,
+    referenceChanges: reference.changes,
     plBasis: data.valuationSettings.plBasis,
   });
+
+  const handleReferenceDateChange = (date: string) => {
+    if (date > reference.today) return;
+    setReferenceDate(date);
+    if (!date && sortConfig?.key === 'referenceChange') clearSort();
+    if (date) requestSort('referenceChange', sortConfig?.key === 'referenceChange' ? sortConfig.direction : 'descending');
+  };
 
   // ── 필터 스냅샷(스마트 필터 + 경보 종목만 + 계획 없는 투더문) — 빠른 보기 프리셋은 이 3축을 **대체** ──
   const filterSnapshot: TableFilterSnapshot = { smartFilter, filterAlerts, planlessSatellite: planlessOnly };
@@ -259,11 +271,7 @@ const PortfolioTable: React.FC<PortfolioTableProps> = ({
     return Component;
   }, []);
 
-  // 콜스팬 계산 — 양끝 고정(체크박스+종목명+관리) 3 + 가시 컬럼 수
-  const totalColSpan = useMemo(
-    () => 3 + visibleColumns.filter(c => c.visible).length,
-    [visibleColumns],
-  );
+  const totalColSpan = 3 + visibleColumns.filter(c => c.visible).length + Number(showReferenceChange);
 
   // 스마트 필터 + 핀 필터 + 계획 없는 투더문 + 소액 숨김 적용
   const matchingAssets = useMemo(() => {
@@ -499,7 +507,7 @@ const PortfolioTable: React.FC<PortfolioTableProps> = ({
     const canEditPolicy = canTrade && (asset.holdingPolicy || !isCashCategory(asset.categoryId, data.categoryStore.categories));
     const pickOwner = ui.accountView === 'ALL' && !groupDetail;
     const props = {
-      asset, history, onEdit, onRefreshOne, exchangeRates, onSelect: handleSelect, showTradeButtons: groupDetail,
+      asset, history, onEdit, onRefreshOne, exchangeRates, onSelect: handleSelect, showTradeButtons: groupDetail, showReferenceChange,
       onBuy: canTrade && onBuy ? (holding: Asset) => onBuy(holding, pickOwner) : undefined,
       onSell: canTrade && onSell ? (holding: Asset) => onSell(holding, pickOwner) : undefined,
       onTogglePin: actions.togglePinAsset, onMemoEdit: setMemoEditAsset,
@@ -515,7 +523,7 @@ const PortfolioTable: React.FC<PortfolioTableProps> = ({
   const renderHoldings = (mobile: boolean) => ownerGroups.map(group =>
     group.holdings.length === 1
       ? renderHolding(group.holdings[0], mobile, false)
-      : <PortfolioOwnerGroupRow key={group.key} group={group} mobile={mobile} visibleColumns={visibleColumns} onBuy={onBuy} onSell={onSell}>
+      : <PortfolioOwnerGroupRow key={group.key} group={group} mobile={mobile} showReferenceChange={showReferenceChange} visibleColumns={visibleColumns} onBuy={onBuy} onSell={onSell}>
           {group.holdings.map(a => renderHolding(a, mobile, true))}
         </PortfolioOwnerGroupRow>,
   );
@@ -652,6 +660,37 @@ const PortfolioTable: React.FC<PortfolioTableProps> = ({
           </div>
         )}
 
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          <label className="inline-flex items-center gap-2 text-sm text-gray-200">
+            기준일
+            <input
+              type="date"
+              value={referenceDate}
+              max={reference.today}
+              onChange={e => handleReferenceDateChange(e.target.value)}
+              className="min-h-9 rounded-md border border-gray-600 bg-gray-700 px-2 text-sm text-white [color-scheme:dark] focus:outline-none focus:ring-2 focus:ring-primary"
+            />
+          </label>
+          {showReferenceChange && (
+            <>
+              <Button variant="ghost" onClick={() => handleReferenceDateChange('')}>기준일 해제</Button>
+              <div className="flex flex-wrap gap-1.5 md:hidden" role="group" aria-label="기준일 대비 정렬">
+                <Button
+                  variant={sortConfig?.key === 'referenceChange' && sortConfig.direction === 'descending' ? 'primary' : 'secondary'}
+                  aria-pressed={sortConfig?.key === 'referenceChange' && sortConfig.direction === 'descending'}
+                  onClick={() => requestSort('referenceChange', 'descending')}
+                >많이 오른 순</Button>
+                <Button
+                  variant={sortConfig?.key === 'referenceChange' && sortConfig.direction === 'ascending' ? 'primary' : 'secondary'}
+                  aria-pressed={sortConfig?.key === 'referenceChange' && sortConfig.direction === 'ascending'}
+                  onClick={() => requestSort('referenceChange', 'ascending')}
+                >많이 내린 순</Button>
+              </div>
+              {reference.loading && <span role="status" className="text-xs text-gray-400">기준일 종가 조회 중</span>}
+            </>
+          )}
+        </div>
+
         {/* 빠른 보기 프리셋 — 패널 접힘과 무관하게 항상 노출. 활성 칩 재클릭 = 해제 */}
         <div className="mt-2 flex flex-wrap items-center justify-end gap-2">
           {ui.accountView === 'ALL' && <label className="mr-auto inline-flex min-h-10 cursor-pointer items-center gap-2 text-sm text-gray-200">
@@ -731,6 +770,7 @@ const PortfolioTable: React.FC<PortfolioTableProps> = ({
               const w = getColWidth(c.key);
               return <col key={c.key} style={w ? { width: `${w}px` } : undefined} />;
             })}
+            {showReferenceChange && <col />}
             <col />
           </colgroup>
           <thead className="bg-gray-700 text-gray-300 uppercase text-xs">
@@ -780,6 +820,18 @@ const PortfolioTable: React.FC<PortfolioTableProps> = ({
                   </Fragment>
                 );
               })}
+              {showReferenceChange && (
+                <SortableTh
+                  label="기준일 대비"
+                  sortKey="referenceChange"
+                  activeKey={sortConfig?.key ?? null}
+                  direction={toSortableDirection(sortConfig)}
+                  onSort={() => requestSort('referenceChange')}
+                  align="right"
+                  className="sticky top-0 z-10 bg-gray-700 px-2 py-3"
+                  title="기준일 종가 대비 등락률 정렬"
+                />
+              )}
               <th scope="col" className="px-4 py-3 text-center sticky top-0 bg-gray-700 z-20">관리</th>
             </tr>
           </thead>

@@ -8,9 +8,10 @@ import { formatOwnerQuantity } from '../../utils/ownerQuantity';
 import { commonHoldingValue } from '../../utils/portfolioOwnerGroups';
 import RowActionMenuButton from '../common/RowActionMenuButton';
 import OwnerPositionBadge from './OwnerPositionBadge';
+import ReferenceChangeValue from './ReferenceChangeValue';
 import { formatKRW, formatOriginalCurrency, getChangeColor } from './utils';
 
-export default function PortfolioOwnerGroupRow({ group, mobile, visibleColumns, onBuy, onSell, children }: PortfolioOwnerGroupRowProps) {
+export default function PortfolioOwnerGroupRow({ group, mobile, showReferenceChange, visibleColumns, onBuy, onSell, children }: PortfolioOwnerGroupRowProps) {
   const { ui, data } = usePortfolio();
   const [expanded, setExpanded] = useState(false);
   const [lastFocus, setLastFocus] = useState<string | null>(null);
@@ -72,6 +73,9 @@ export default function PortfolioOwnerGroupRow({ group, mobile, visibleColumns, 
         <div className="mt-1.5 flex flex-wrap gap-x-3 text-xs text-gray-300">
           <span>평가 {formatKRW(group.currentValueKRW)}</span><span className={pnlClass}>손익 {pnl} · {returns}</span>
         </div>
+        {showReferenceChange && (
+          <div className="mt-1 text-xs"><ReferenceChangeValue change={group.referenceChange} showLabel /></div>
+        )}
       </div>
       {expanded && <div className="border-l-2 border-primary/50">{children}</div>}
     </div>
@@ -87,6 +91,9 @@ export default function PortfolioOwnerGroupRow({ group, mobile, visibleColumns, 
       {visibleColumns.filter(c => c.visible).map(c => (
         <td key={c.key} className="break-words px-3 py-2 text-right tabular-nums">{cell(c.key)}</td>
       ))}
+      {showReferenceChange && (
+        <td className="px-2 py-2 text-right"><ReferenceChangeValue change={group.referenceChange} /></td>
+      )}
       <td className="text-center">{tradeMenu}</td>
     </tr>
     {expanded && children}
