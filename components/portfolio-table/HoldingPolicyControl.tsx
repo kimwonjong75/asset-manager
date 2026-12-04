@@ -10,7 +10,7 @@ export default function HoldingPolicyControl({ asset, row, onOpen }: HoldingPoli
   return (
     <div className="mt-1 text-xs" data-no-chart-toggle>
       <button type="button" aria-label={`${getOwnerLabel(asset.owner)} ${asset.name} 운용 방침 · ${label}`}
-        className="focus-ring min-h-7 rounded text-left text-primary-light underline decoration-dotted underline-offset-4"
+        className={`focus-ring min-h-7 rounded text-left ${asset.holdingPolicy ? 'text-white' : 'text-primary-light'} underline decoration-dotted underline-offset-4`}
         onClick={event => { event.stopPropagation(); onOpen(); }}>{label}</button>
       {asset.holdingPolicy ? <p className={row?.status === 'unavailable' ? 'text-warning' : 'text-gray-300'}>
         {row?.reasonText ?? '종가 확인 대기'}

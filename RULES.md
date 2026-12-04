@@ -28,6 +28,7 @@
 - `tests/ownerSplitParity.ts`는 공동 이름·소수 수량·원가·환율·이전 매도 근거 보존, 수량 불일치·중복·재시도 차단을 검증한다.
 
 - 앱 타입 검사와 ESLint에서 별도 패키지로 생성된 `tmp/**/report-app`을 제외한다. ESLint는 임시 자료처리 스크립트(`tmp/**/*.mjs`, `*.cjs`)도 제외한다. 포트폴리오 앱과 기존 TS/TSX 프리뷰는 계속 검사한다.
+- `tmp/channel-comparison.ts`는 ES2022에서 시작일 이하의 마지막 거래일을 역순으로 찾아 공통 워밍업을 확인한다. `tmp/paired-pyramid-counts.ts`·`tmp/paired-pyramid-research.ts`는 시작 월 목록을 결과 행 배열로 변환해 요약에서 행 타입을 추론한다.
 - `useGoogleDriveSync.ts`는 저장 큐를 effect setup마다 생성하고 해당 cleanup에서 해제한다. React StrictMode가 재마운트한 뒤에도 거래 기록과 잔고의 디바운스 저장이 이어져야 한다.
 
 - `portfolio-table/OwnerSplitButton.tsx`와 `useOwnerSplit(asset)`은 미확정 자산에서 수량·원통화 평단·외화 매입환율을 명시적으로 받고 변경 전후 총원금을 보여준다. 개인 수량과 원가는 빈값에서 시작하고 미보유 수량은 직접 0으로 입력한다.
@@ -159,6 +160,7 @@
 - `tests/referenceChangeParity.ts`는 일수 입력, 휴장일·미완료 일봉·누락 시세·0%, 개인/통합 양방향 정렬과 통합 보유분의 값 불일치를 확인한다. 캐시의 30분 만료, 한국·미국 마감 및 코인 일봉의 경계 통과, 뒤쪽 봉 없는 범위, 종목 중복과 거래소·통화 충돌도 확인한다.
 - 미지정 보유분의 데스크톱 표·모바일 카드와 편집기는 `holdingPolicySuggestion(principalKRW)`로 1천만원 미만/이상 제안을 표시한다. 원가가 미확인이면 확인 후 분류하도록 안내하며 저장은 선택한 사람의 명시적 조작으로만 실행한다. 지정 후 목록에는 제안 대신 해당 방침의 판정이 나온다.
 - `PortfolioTable`은 실제 보유분 ID로 `HoldingPolicyEditor`를 하나만 열고 `PortfolioTableRow`·`PortfolioMobileCard`의 직접 버튼과 공용 `rowMenuItems`의 ‘운용 방침’ 메뉴가 같은 편집기를 사용한다. 운용 방침은 보유자가 확정된 모든 비현금 종목에서 선택·저장할 수 있다. 편집기는 monitoringExclusion으로 터틀 감시 제외 사유를 표시한다. editedHoldingPolicyAssets는 현금의 신규 방침과 보유자·수량 충돌을 막고, OwnerPositionBadge는 공동 미분리 잔고에 분할 후 선택 안내를 표시한다. `columnDefinitions`의 선택형 터틀 상태 열도 방침이 있으면 같은 판정 사유를 쓴다.
+- `HoldingPolicyControl`의 버튼 글씨는 방침이 지정되면 흰색(`text-white`), 미지정이면 기본 강조색(`text-primary-light`)으로 표시한다.
 - `HoldingPolicyControl`은 보유자별 방침 버튼과 공통 판정 사유를 표시한다. 홈과 보유종목 카드는 `HoldingPolicyAmounts`로 예상 순매도대금과 잔여 원금을 발송 본문과 같은 형식으로 표시한다. 두 값 중 하나라도 없으면 금액 줄을 생략한다. `HoldingPolicyEditor`는 방침·원금·비용률 칸에 접근성 이름을 붙이며 1천만원 기준은 안내로만 사용한다. HoldingPolicyEditor의 defaultSellCostPct는 PortfolioTable이 터틀 설정에서 전달한다. 비용은 종목 저장값(0 포함), 설정값 순으로 미리 채우며 접힌 변경란에서 수정한다. 잔여 원금은 자동 표시하며 매입 정보가 부족할 때만 직접 입력한다.
 - 보유분 터틀 방침은 종가가 직전 20거래일 최저가와 같아도 청산 검토 대상이다. ‘재매수 후 불타기 알림’은 처음에 꺼져 있고 이 선택만 바꾸면 방침 세대·감시 시작일·활성일과 재진입 유닛 한도를 보존한다.
 
