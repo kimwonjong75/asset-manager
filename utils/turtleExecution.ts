@@ -73,6 +73,8 @@ export function exitReasonForKind(kind: ActionItem['kind']): TurtleExitReason | 
 
 /** 실제 체결값 (모달 최종 입력). 주문안 refPrice가 아니라 이 값으로 lifecycle을 만든다. */
 export interface TurtleFill {
+  taxAccount?: import('../types/stockTax').TaxAccount;
+  evidence?: import('../types/stockTax').FillEvidence;
   fillDate: string;
   fillPrice: number;
   quantity: number;

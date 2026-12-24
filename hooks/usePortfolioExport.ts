@@ -1,18 +1,16 @@
 import { useCallback } from 'react';
-import { Asset, BuyRecord, ExchangeRates, PortfolioSnapshot, SellRecord, WatchlistItem, AllocationTargets } from '../types';
-import type { PortfolioSavePatch } from '../types/portfolioSave';
+import type { Asset, ExchangeRates } from '../types';
+import type { PortfolioSavePatch, PortfolioSaveSnapshot } from '../types/portfolioSave';
 import type { PLBasis } from '../types/valuation';
 import { buildPortfolioCsv } from '../utils/portfolioCsv';
-import { inferOwnerFromText } from '../types/owner';
+import { portfolioFile } from '../utils/parsePortfolioPayload';
+import { localPortfolioPatch } from '../utils/localPortfolio';
 
 interface UsePortfolioExportProps {
   assets: Asset[];
-  portfolioHistory: PortfolioSnapshot[];
-  sellHistory: SellRecord[];
-  buyHistory: BuyRecord[];
-  watchlist: WatchlistItem[];
   exchangeRates: ExchangeRates;
-  allocationTargets: AllocationTargets;
+  getSnapshot: () => PortfolioSaveSnapshot;
+  commitPortfolio: (patch: PortfolioSavePatch, opts: { save: false }) => void;
   /** 수익률 기준 — CSV의 매수금액·손익·수익률이 화면 표와 같은 규약을 쓰도록 한다. */
   plBasis: PLBasis;
   isSignedIn: boolean;
@@ -20,35 +18,10 @@ interface UsePortfolioExportProps {
   saveNow: (patch?: PortfolioSavePatch) => void;
   setError: (msg: string | null) => void;
   setSuccessMessage: (msg: string | null) => void;
-  setAssets: React.Dispatch<React.SetStateAction<Asset[]>>;
-  setPortfolioHistory: React.Dispatch<React.SetStateAction<PortfolioSnapshot[]>>;
-  setSellHistory: React.Dispatch<React.SetStateAction<SellRecord[]>>;
-  setBuyHistory: React.Dispatch<React.SetStateAction<BuyRecord[]>>;
-  setWatchlist: React.Dispatch<React.SetStateAction<WatchlistItem[]>>;
-  setExchangeRates: React.Dispatch<React.SetStateAction<ExchangeRates>>;
-  setAllocationTargets: React.Dispatch<React.SetStateAction<AllocationTargets>>;
 }
 
 export const usePortfolioExport = ({
-  assets,
-  portfolioHistory,
-  sellHistory,
-  buyHistory,
-  watchlist,
-  exchangeRates,
-  allocationTargets,
-  plBasis,
-  isSignedIn,
-  saveNow,
-  setError,
-  setSuccessMessage,
-  setAssets,
-  setPortfolioHistory,
-  setSellHistory,
-  setBuyHistory,
-  setWatchlist,
-  setExchangeRates,
-  setAllocationTargets,
+  assets, exchangeRates, getSnapshot, commitPortfolio, plBasis, isSignedIn, saveNow, setError, setSuccessMessage,
 }: UsePortfolioExportProps) => {
 
   const saveToDrive = useCallback(async () => {
@@ -63,16 +36,7 @@ export const usePortfolioExport = ({
       setTimeout(() => setError(null), 3000);
       return;
     }
-    const exportData = {
-      assets,
-      portfolioHistory,
-      sellHistory,
-      buyHistory,
-      exchangeRates,
-      watchlist,
-      allocationTargets,
-      lastUpdateDate: new Date().toISOString().slice(0, 10),
-    };
+    const exportData = portfolioFile(getSnapshot());
     const portfolioJSON = JSON.stringify(exportData, null, 2);
     const blob = new Blob([portfolioJSON], { type: 'application/json' });
     try {
@@ -89,7 +53,7 @@ export const usePortfolioExport = ({
       setError('파일 내보내기에 실패했습니다.');
       setTimeout(() => setError(null), 3000);
     }
-  }, [assets, portfolioHistory, sellHistory, buyHistory, watchlist, exchangeRates, allocationTargets, isSignedIn, setError, setSuccessMessage]);
+  }, [getSnapshot, isSignedIn, setError, setSuccessMessage]);
 
   const importJsonPrompt = useCallback(() => {
     if (!isSignedIn) {
@@ -107,56 +71,18 @@ export const usePortfolioExport = ({
       reader.onload = (e) => {
         try {
           const contents = e.target?.result as string;
-          const loadedData = JSON.parse(contents);
-          let loadedAssets: Asset[] = [];
-          let loadedHistory: PortfolioSnapshot[] = [];
-          let loadedSellHistory: SellRecord[] = [];
-          let loadedBuyHistory: BuyRecord[] = [];
-          let loadedWatchlist: WatchlistItem[] = [];
-          let loadedRates: ExchangeRates | undefined = undefined;
-          let loadedTargets: AllocationTargets = { weights: {} };
-
-          if (Array.isArray(loadedData)) {
-            loadedAssets = loadedData as Asset[];
-          } else if (loadedData && typeof loadedData === 'object') {
-            loadedAssets = Array.isArray(loadedData.assets) ? loadedData.assets : [];
-            loadedHistory = Array.isArray(loadedData.portfolioHistory) ? loadedData.portfolioHistory : [];
-            loadedSellHistory = Array.isArray(loadedData.sellHistory) ? loadedData.sellHistory : [];
-            loadedBuyHistory = Array.isArray(loadedData.buyHistory) ? loadedData.buyHistory : [];
-            loadedWatchlist = Array.isArray(loadedData.watchlist) ? loadedData.watchlist : [];
-            loadedRates = loadedData.exchangeRates;
-            
-            // AllocationTargets Migration
-            if (loadedData.allocationTargets) {
-              if ('weights' in loadedData.allocationTargets) {
-                loadedTargets = loadedData.allocationTargets;
-              } else {
-                loadedTargets = { 
-                  weights: loadedData.allocationTargets as unknown as Record<string, number> 
-                };
-              }
-            }
-          }
-          setAssets(loadedAssets.map(a => a.owner !== undefined ? a : {
-            ...a, owner: a.owner ?? inferOwnerFromText(a.customName, a.name, a.memo),
-          }));
-          setPortfolioHistory(loadedHistory);
-          setSellHistory(loadedSellHistory);
-          setBuyHistory(loadedBuyHistory);
-          setWatchlist(loadedWatchlist);
-          if (loadedRates) setExchangeRates(loadedRates);
-          setAllocationTargets(loadedTargets);
-          
+          const patch = localPortfolioPatch(contents, getSnapshot());
+          commitPortfolio(patch, { save: false });
           setSuccessMessage('파일에서 데이터를 불러왔습니다.');
         } catch (err) {
-          setError('파일 파싱 실패');
+          setError('파일 형식 또는 기존 세무 증빙 누락·충돌을 확인하세요. 현재 데이터는 유지됩니다.');
           setTimeout(() => setError(null), 3000);
         }
       };
       reader.readAsText(file);
     };
     input.click();
-  }, [isSignedIn, setError, setSuccessMessage, setAssets, setPortfolioHistory, setSellHistory, setBuyHistory, setWatchlist, setExchangeRates, setAllocationTargets]);
+  }, [isSignedIn, setError, setSuccessMessage, getSnapshot, commitPortfolio]);
 
   const exportCsv = useCallback(async () => {
     if (!isSignedIn) {

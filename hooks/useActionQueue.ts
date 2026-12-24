@@ -184,11 +184,13 @@ export function useActionQueue() {
     if (isActionExecutionLocked(action.kind)) return { ok: false, reason: 'turtle-locked' };
     try {
       if (action.kind === 'TURTLE_ENTRY') {
-        const w = watchlist.find(x => x.ticker === action.ticker);
+        const matches = watchlist.filter(x => x.ticker === action.ticker);
+        const w = matches.length === 1 ? matches[0] : undefined;
         if (!w) return { ok: false, reason: 'candidate-missing' };
         const currency = w.currency ?? Currency.USD;
         const form = {
           ticker: w.ticker, exchange: w.exchange, currency, categoryId: w.categoryId,
+          owner: w.owner ?? fill.taxAccount?.owner, taxAccount: fill.taxAccount, evidence: fill.evidence,
           quantity: fill.quantity, purchasePrice: fill.fillPrice, purchaseDate: fill.fillDate,
           bucket: 'SATELLITE' as const, name: w.name,
         } as unknown as NewAssetForm;
@@ -204,7 +206,7 @@ export function useActionQueue() {
       if (action.kind === 'TURTLE_PYRAMID') {
         const pos = turtlePositions.find(p => p.id === action.positionId && p.status === 'open');
         if (!pos || !pos.assetId) return { ok: false, reason: 'position-missing' };
-        const res = await confirmBuyMore(pos.assetId, fill.fillDate, fill.fillPrice, fill.quantity);
+        const res = await confirmBuyMore(pos.assetId, fill.fillDate, fill.fillPrice, fill.quantity, fill.evidence);
         if (!res.ok) return res;
         const asset = assets.find(a => a.id === pos.assetId);
         const fxRate = action.ruleSnapshot.fxRate ?? turtleFxRate(asset?.currency, exchangeRates);
@@ -218,7 +220,7 @@ export function useActionQueue() {
         const pos = turtlePositions.find(p => p.id === action.positionId && p.status === 'open');
         if (!pos || !pos.assetId) return { ok: false, reason: 'position-missing' };
         const asset = assets.find(a => a.id === pos.assetId);
-        const res = await confirmSell(pos.assetId, fill.fillDate, fill.fillPrice, fill.quantity, asset?.currency ?? Currency.KRW);
+        const res = await confirmSell(pos.assetId, fill.fillDate, fill.fillPrice, fill.quantity, asset?.currency ?? Currency.KRW, fill.evidence);
         if (!res.ok) return res;
         const upd = resolveTurtleUpdate({ action, fill, settings, turtlePositions, actionQueue, today, sellRecordId: res.sellRecordId });
         if (!upd) return { ok: false, reason: 'resolve-failed' };
@@ -250,7 +252,7 @@ export function useActionQueue() {
     if (!(fill.fillPrice > 0)) return { ok: false, reason: 'invalid-price' };
     const sellQty = asset.quantity; // 실행 시점 전량(action.quantity 아님)
     try {
-      const res = await confirmSell(asset.id, fill.fillDate, fill.fillPrice, sellQty, asset.currency);
+      const res = await confirmSell(asset.id, fill.fillDate, fill.fillPrice, sellQty, asset.currency, fill.evidence);
       if (!res.ok) return res;
       const queue = completeQueueItem(actionQueue, action.id, { resolvedDate: today, linkedSellRecordId: res.sellRecordId });
       commitPortfolioPatch({ actionQueue: queue });
@@ -353,7 +355,7 @@ export function useActionQueue() {
         if (!asset || !(asset.quantity > 0)) return { ok: false, reason: 'asset-missing' };
         if (!isStrategyManaged(asset)) return { ok: false, reason: 'family-asset' }; // 유선 자산 실행 차단(옛 큐 잔존 방어)
         if (fill.quantity > asset.quantity) return { ok: false, reason: 'over-sell' }; // 과매도 방지
-        const res = await confirmSell(asset.id, fill.fillDate, fill.fillPrice, fill.quantity, asset.currency);
+        const res = await confirmSell(asset.id, fill.fillDate, fill.fillPrice, fill.quantity, asset.currency, fill.evidence);
         if (!res.ok) return res;
         const queue = completeQueueItem(actionQueue, action.id, { resolvedDate: today, linkedSellRecordId: res.sellRecordId });
         commitPortfolioPatch({ actionQueue: queue });
@@ -365,7 +367,7 @@ export function useActionQueue() {
         const asset = assets.find(a => a.id === action.assetId);
         if (!asset) return { ok: false, reason: 'asset-missing' };
         if (!isStrategyManaged(asset)) return { ok: false, reason: 'family-asset' }; // 유선 자산 실행 차단(옛 큐 잔존 방어)
-        const res = await confirmBuyMore(asset.id, fill.fillDate, fill.fillPrice, fill.quantity);
+        const res = await confirmBuyMore(asset.id, fill.fillDate, fill.fillPrice, fill.quantity, fill.evidence);
         if (!res.ok) return res;
         const queue = completeQueueItem(actionQueue, action.id, { resolvedDate: today });
         commitPortfolioPatch({ actionQueue: queue });
@@ -386,6 +388,7 @@ export function useActionQueue() {
       if (!currency) return { ok: false, reason: 'no-currency' }; // 임의 기본값 금지
       const form = {
         ticker: inst.ticker, exchange: inst.exchange, categoryId: inst.categoryId, currency,
+        owner: fill.taxAccount?.owner, taxAccount: fill.taxAccount, evidence: fill.evidence,
         quantity: fill.quantity, purchasePrice: fill.fillPrice, purchaseDate: fill.fillDate,
         bucket: 'CORE' as const, name: inst.name,
       } as unknown as NewAssetForm & { name?: string };

@@ -175,6 +175,7 @@ export interface WatchlistItem {
 
 /** 매수 당시의 체결 정보. 현재 자산이 없어져도 독립적으로 보관한다. */
 export interface BuyRecord {
+  taxAccount?: import('./stockTax').TaxAccount;
   id: string;
   assetId: string;
   ticker: string;
@@ -190,6 +191,10 @@ export interface BuyRecord {
 }
 
 export interface SellTransaction {
+  taxAccount?: import('./stockTax').TaxAccount;
+  originalPurchasePrice?: number;
+  originalPurchaseExchangeRate?: number;
+  originalCurrency?: Currency;
   id: string;
   /** 거래 당시 보유자. 기록이 없는 이전 매도는 미분류. */
   owner?: OwnerId;
@@ -211,12 +216,10 @@ export interface SellRecord extends SellTransaction {
   name: string;
   categoryId: number;
   category?: AssetCategory; // deprecated: 마이그레이션 호환용
-  originalPurchasePrice?: number;
-  originalPurchaseExchangeRate?: number;
-  originalCurrency?: Currency;
 }
 
 export interface Asset {
+  taxAccount?: import('./stockTax').TaxAccount;
   holdingPolicy?: import('./holdingPolicy').HoldingPolicy;
   id: string;
   categoryId: number;
@@ -262,7 +265,7 @@ export interface Asset {
   turtleDecisions?: TurtleHoldDecision[];
 }
 
-export type NewAssetForm = Omit<Asset, 'id' | 'name' | 'currentPrice' | 'priceOriginal' | 'highestPrice' | 'purchaseExchangeRate' | 'previousClosePrice'>;
+export type NewAssetForm = Omit<Asset, 'id' | 'name' | 'currentPrice' | 'priceOriginal' | 'highestPrice' | 'purchaseExchangeRate' | 'previousClosePrice'> & { evidence?: import('./stockTax').FillEvidence };
 
 export interface SymbolSearchResult {
   ticker: string;
@@ -329,6 +332,7 @@ export interface AllocationTargets {
 }
 
 export interface LegacyAssetShape {
+  taxAccount?: import('./stockTax').TaxAccount;
   id?: string;
   categoryId?: number;
   category: AssetCategory | string; // still required for legacy data parsing

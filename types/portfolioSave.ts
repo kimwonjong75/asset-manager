@@ -31,11 +31,15 @@ import type { ValuationSettings } from './valuation';
  * `useGoogleDriveSync.autoSave` 가 localStorage 에서 직접 읽어 payload 에 덧붙인다.
  * **인자 밖의 숨은 입력이므로 위치를 여기 명시해 둔다** — 소유권 이전은 별도 단계(5-B).
  */
+export const FILE_EXTRAS = Symbol('portfolio file metadata');
 export interface PortfolioSaveSnapshot {
+  /** Unmanaged file fields. Never a nested property in the persisted JSON. */
+  [FILE_EXTRAS]?: Record<string, unknown>;
   assets: Asset[];
   portfolioHistory: PortfolioSnapshot[];
   sellHistory: SellRecord[];
   buyHistory: BuyRecord[];
+  taxBook: import('../types/stockTax').TaxBook;
   watchlist: WatchlistItem[];
   exchangeRates: ExchangeRates;
   allocationTargets: AllocationTargets;
@@ -54,7 +58,7 @@ export type PortfolioSavePatch = Partial<PortfolioSaveSnapshot>;
 
 /** 스냅샷의 도메인 키 — 병합 함수와 테스트가 공유하는 단일 목록 */
 export const PORTFOLIO_SAVE_DOMAINS = [
-  'assets', 'portfolioHistory', 'sellHistory', 'buyHistory', 'watchlist', 'exchangeRates',
+  'assets', 'portfolioHistory', 'sellHistory', 'buyHistory', 'taxBook', 'watchlist', 'exchangeRates',
   'allocationTargets', 'sellAlertDropRate', 'categoryStore', 'knowledgeBase',
   'actionQueue', 'turtlePositions', 'turtleSettings', 'valuationSettings',
 ] as const satisfies readonly (keyof PortfolioSaveSnapshot)[];
@@ -72,6 +76,7 @@ export function mergeSaveSnapshot(
   patch: PortfolioSavePatch,
 ): PortfolioSaveSnapshot {
   const next = { ...base };
+  if (patch[FILE_EXTRAS] !== undefined) next[FILE_EXTRAS] = patch[FILE_EXTRAS];
   for (const key of PORTFOLIO_SAVE_DOMAINS) {
     const value = patch[key];
     if (value !== undefined) {

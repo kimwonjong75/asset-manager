@@ -13,19 +13,13 @@ import { usePortfolio } from '../../contexts/PortfolioContext';
 import { useTurtleHoldings } from '../../hooks/useTurtleHoldings';
 import { TurtleHoldingsRow, describeReentryBaseline, REENTRY_BASELINE_CAPTION } from '../../utils/turtleHoldingsView';
 import { consecutiveHoldCount } from '../../utils/turtleHoldingsState';
-import {
-  realizedForeignGainYTD, plannedForeignGainKRW, estimateForeignCapGainsTax,
-} from '../../utils/cleanupPlan';
-import { mergeSellRecords } from '../../utils/sellRecords';
-import { computeAssetMetrics } from '../../utils/portfolioMetrics';
 import { EnrichedAsset } from '../../types/ui';
-import { Currency } from '../../types';
 import { getOwnerLabel } from '../../types/owner';
 import { formatKRW } from '../portfolio-table/utils';
 import Button from '../common/Button';
 import Badge from '../common/Badge';
 import ManualHelpLink from '../common/ManualHelpLink';
-import { ChevronDown, ChevronUp } from 'lucide-react';
+import { TaxReview } from '../TaxReview';
 
 const DUST_ALLOCATION_PCT = 1; // 총자산 1% 미만 — cleanupPlan.ts DEFAULT_DUST_PCT과 동일 기준
 
@@ -39,11 +33,10 @@ interface CandidateRow {
 }
 
 const TurtleCleanupView: React.FC = () => {
-  const { data, derived, actions } = usePortfolio();
+  const { derived, actions } = usePortfolio();
   const holdings = useTurtleHoldings();
   const [holdDrafts, setHoldDrafts] = useState<Record<string, string>>({});
   const [openHoldFor, setOpenHoldFor] = useState<string | null>(null);
-  const [taxOpen, setTaxOpen] = useState(false);
 
   const enrichedById = useMemo(() => {
     const m = new Map<string, EnrichedAsset>();
@@ -73,35 +66,6 @@ const TurtleCleanupView: React.FC = () => {
     setOpenHoldFor(null);
   };
 
-  // ── 해외주식 세금 참고(cleanupPlan.ts 재사용 — 참고용, 세무조언 아님) ──
-  const mergedSellRecords = useMemo(() => mergeSellRecords(data.sellHistory, data.assets), [data.sellHistory, data.assets]);
-  const taxPLKRWById = useMemo(() => {
-    const m = new Map<string, number>();
-    for (const a of data.assets) {
-      if (a.currency === Currency.KRW) continue;
-      m.set(a.id, computeAssetMetrics(a, data.exchangeRates, 0, { plBasis: 'krw' }).metrics.profitLossKRW);
-    }
-    return m;
-  }, [data.assets, data.exchangeRates]);
-  const taxYear = useMemo(() => new Date().getFullYear(), []);
-  const taxEstimate = useMemo(() => {
-    const realized = realizedForeignGainYTD(mergedSellRecords, data.assets, data.exchangeRates, taxYear);
-    const plannedIds = new Set(candidates.filter(c => c.asset.currency !== Currency.KRW).map(c => c.asset.id));
-    const planned = plannedForeignGainKRW(
-      candidates.map(c => ({
-        assetId: c.asset.id, ticker: c.asset.ticker, name: c.asset.name, categoryId: c.asset.categoryId,
-        currency: c.asset.currency, bucket: 'CORE', quantity: c.asset.quantity,
-        currentValueKRW: c.asset.metrics.currentValueKRW, profitLossKRW: c.asset.metrics.profitLossKRW,
-        returnPercentage: c.asset.metrics.returnPercentage, allocationPct: c.asset.metrics.allocation,
-        flags: { loss: c.asset.metrics.returnPercentage < 0, deepLoss: false, dust: c.isSmall, foreign: c.asset.currency !== Currency.KRW },
-        suggestedTag: 'keep', suggestReason: '',
-      })),
-      plannedIds,
-      taxPLKRWById,
-    );
-    return estimateForeignCapGainsTax({ realizedForeignGainKRW: realized, plannedForeignGainKRW: planned, year: taxYear });
-  }, [mergedSellRecords, data.assets, data.exchangeRates, taxYear, candidates, taxPLKRWById]);
-
   return (
     <div className="max-w-3xl mx-auto px-1 sm:px-0 pb-24">
       <div className="mb-4">
@@ -119,27 +83,7 @@ const TurtleCleanupView: React.FC = () => {
 
       {holdings.isLoading && <p className="text-xs text-gray-500 mb-3">시세를 불러오는 중입니다…</p>}
 
-      {/* 세금 참고 패널 */}
-      <div className="mb-4 rounded-md border border-gray-700 bg-gray-800/60">
-        <button onClick={() => setTaxOpen(o => !o)} aria-expanded={taxOpen} className="w-full flex items-center justify-between px-3 py-2.5 text-left">
-          <span className="text-xs sm:text-sm font-medium text-gray-200">
-            해외주식 양도세 통산 <span className="text-xs text-warning border border-warning/40 rounded px-1 py-0.5 ml-1">추정 · 세무조언 아님</span>
-          </span>
-          {taxOpen ? <ChevronUp className="h-4 w-4 text-gray-500" aria-hidden="true" /> : <ChevronDown className="h-4 w-4 text-gray-500" aria-hidden="true" />}
-        </button>
-        {taxOpen && (
-          <div className="px-3 pb-3 text-xs text-gray-300 space-y-1.5">
-            <div className="flex justify-between"><span className="text-gray-400">{taxYear}년 실현 해외손익</span><span>{formatKRW(taxEstimate.realizedForeignGainKRW)}</span></div>
-            <div className="flex justify-between"><span className="text-gray-400">청산 예정(터틀 '팔 때') 해외 미실현손익</span><span>{formatKRW(taxEstimate.plannedForeignGainKRW)}</span></div>
-            <div className="flex justify-between"><span className="text-gray-400">합산 − 기본공제({formatKRW(taxEstimate.basicDeductionKRW)})</span><span>과세표준 {formatKRW(taxEstimate.taxableKRW)}</span></div>
-            <div className="flex justify-between font-medium"><span className="text-gray-200">추정 세금 (×{Math.round(taxEstimate.rate * 100)}%)</span><span className="text-warning">{formatKRW(taxEstimate.estimatedTaxKRW)}</span></div>
-            {taxEstimate.offsetSavingsKRW > 0 && (
-              <div className="flex justify-between text-ok"><span>손실 통산 절감(추정)</span><span>−{formatKRW(taxEstimate.offsetSavingsKRW)}</span></div>
-            )}
-            <p className="text-xs text-gray-500 pt-1">확정 판단은 세무 전문가와 상의하세요.</p>
-          </div>
-        )}
-      </div>
+      <TaxReview planned={candidates.map(c => c.asset.id)} />
 
       {candidates.length === 0 ? (
         <div className="text-center text-gray-500 bg-gray-800/50 border border-gray-700 rounded-lg py-12 px-4 text-sm">

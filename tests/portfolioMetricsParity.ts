@@ -289,10 +289,10 @@ const legacySell = {
   const k = computeSoldRecordPL(legacySell, liveUsdAsset, SOLD_RATES, 'krw');
   const n = computeSoldRecordPL(legacySell, liveUsdAsset, SOLD_RATES, 'native');
   check('레거시+보유자산 — 두 모드 deep-equal(폴백)', n, k);
-  checkClose('레거시+보유자산 realizedKRW 100,000', k.realizedKRW, 100_000, KRW_EPS);
+  checkClose('레거시+보유자산 원가 미확인 집계 제외', k.realizedKRW, 0, KRW_EPS);
   checkClose('레거시+보유자산 sellAmountKRW 1,500,000', k.sellAmountKRW, 1_500_000, KRW_EPS);
-  checkClose('레거시+보유자산 purchaseValueKRW 1,400,000', k.purchaseValueKRW, 1_400_000, KRW_EPS);
-  check('레거시+보유자산 hasCostBasis', k.hasCostBasis, true);
+  checkClose('레거시+보유자산 실현 차액 없음', k.purchaseValueKRW, 1_500_000, KRW_EPS);
+  check('레거시+보유자산 hasCostBasis', k.hasCostBasis, false);
 
   const kNone = computeSoldRecordPL(legacySell, undefined, SOLD_RATES, 'krw');
   const nNone = computeSoldRecordPL(legacySell, undefined, SOLD_RATES, 'native');
@@ -311,19 +311,19 @@ const legacySell = {
 
   const k = computeSoldAssetsStats(history, assets, SOLD_RATES, KRW);
   checkClose('stats krw totalSoldAmount', k.totalSoldAmount, 3_240_000, KRW_EPS);
-  checkClose('stats krw totalSoldPurchaseValue', k.totalSoldPurchaseValue, 2_800_000, KRW_EPS);
-  checkClose('stats krw totalSoldProfit', k.totalSoldProfit, 440_000, KRW_EPS);
-  checkClose('stats krw soldReturn', k.soldReturn, 15.7142857);
+  checkClose('stats krw totalSoldPurchaseValue', k.totalSoldPurchaseValue, 1_400_000, KRW_EPS);
+  checkClose('stats krw totalSoldProfit', k.totalSoldProfit, 340_000, KRW_EPS);
+  checkClose('stats krw soldReturn', k.soldReturn, 24.2857143);
   check('stats krw soldCount', k.soldCount, 2);
-  checkClose('stats krw grossProfit', k.grossProfit, 440_000, KRW_EPS);
-  check('stats krw profitCount', k.profitCount, 2);
+  checkClose('stats krw grossProfit', k.grossProfit, 340_000, KRW_EPS);
+  check('stats krw profitCount', k.profitCount, 1);
   check('stats krw lossCount', k.lossCount, 0);
 
   const n = computeSoldAssetsStats(history, assets, SOLD_RATES, NATIVE);
-  // 표준 레코드만 달러 경로(290,000), 레거시는 폴백(100,000)
-  checkClose('stats native totalSoldProfit 390,000', n.totalSoldProfit, 390_000, KRW_EPS);
+  // 표준 레코드만 달러 경로(290,000), 레거시는 미결
+  checkClose('stats native totalSoldProfit 290,000', n.totalSoldProfit, 290_000, KRW_EPS);
   checkClose('stats native totalSoldAmount', n.totalSoldAmount, 3_240_000, KRW_EPS);
-  checkClose('stats native totalSoldPurchaseValue', n.totalSoldPurchaseValue, 2_850_000, KRW_EPS);
+  checkClose('stats native totalSoldPurchaseValue', n.totalSoldPurchaseValue, 1_450_000, KRW_EPS);
   check('stats native soldCount', n.soldCount, 2);
 
   // 매수정보 없는 건은 0 → 이익/손실 어느 건수에도 들어가지 않는다

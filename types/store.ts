@@ -41,6 +41,7 @@ export interface PortfolioData {
   portfolioHistory: PortfolioHistory;
   sellHistory: SellRecord[];
   buyHistory: BuyRecord[];
+  taxBook: import('../types/stockTax').TaxBook;
   watchlist: WatchlistItem[];
   exchangeRates: ExchangeRates;
   allocationTargets: AllocationTargets;
@@ -62,6 +63,7 @@ export interface PortfolioData {
 export type PortfolioPatch = PortfolioSavePatch;
 
 export interface PortfolioStatus {
+  ledger: import('./driveLedger').LedgerControls;
   isLoading: boolean;
   failedAssetIds: Set<string>;
   isSignedIn: boolean;
@@ -190,6 +192,8 @@ export interface DerivedState {
   compactableActions: { count: number; cutoffDate: string };
   showAlertPopup: boolean;
   // 백업
+  lastBackup: import('./backup').BackupResult | null;
+  isExporting: boolean;
   backupList: BackupInfo[];
   backupSettings: BackupSettings;
   isBackingUp: boolean;
@@ -212,8 +216,10 @@ export interface DerivedState {
 export interface PortfolioActions {
   // 저장/내보내기/가져오기
   saveToDrive: () => Promise<void>;
+  exportConfirmed: () => Promise<void>;
   exportJson: (fileName?: string) => Promise<void>;
   importJsonPrompt: () => void;
+  addComparisons: (proof: import('./stockTax').TaxBook) => boolean;
   exportCsv: () => Promise<void>;
 
   // 인증
@@ -232,12 +238,12 @@ export interface PortfolioActions {
   updateAsset: (asset: Asset) => Promise<void>;
   togglePinAsset: (id: string) => void;
   deleteAsset: (id: string) => void;
-  confirmSell: (id: string, sellDate: string, sellPrice: number, sellQuantity: number, currency: Currency) => Promise<SellResult>;
+  confirmSell: (id: string, sellDate: string, sellPrice: number, sellQuantity: number, currency: Currency, evidence?: import('./stockTax').FillEvidence) => Promise<SellResult>;
   /** 매도 기록 편집: 입력값은 자산 통화 기준 단가(`sellPriceSettlement`). 날짜 변경 시 환율 재조회 */
   editSellRecord: (recordId: string, patch: { sellDate?: string; sellPriceSettlement?: number; sellQuantity?: number }) => Promise<void>;
   /** 매도 기록 삭제 — `sellHistory` + 자산의 `sellTransactions` 양쪽에서 제거. 보유수량 복구하지 않음 */
   deleteSellRecord: (recordId: string) => void;
-  confirmBuyMore: (id: string, buyDate: string, buyPrice: number, buyQuantity: number) => Promise<BuyMoreResult>;
+  confirmBuyMore: (id: string, buyDate: string, buyPrice: number, buyQuantity: number, evidence?: import('./stockTax').FillEvidence) => Promise<BuyMoreResult>;
 
   // 관심종목
   addWatchItem: (item: Omit<WatchlistItem, 'id' | 'currentPrice' | 'priceOriginal' | 'currency' | 'previousClosePrice' | 'highestPrice'>) => void;

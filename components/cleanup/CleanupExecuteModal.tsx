@@ -12,6 +12,8 @@
 import React, { useEffect, useState } from 'react';
 import { usePortfolio } from '../../contexts/PortfolioContext';
 import { ActionItem } from '../../types/actionQueue';
+import { StockTaxFields } from '../StockTaxFields';
+import { readTaxFields } from '../../utils/stockLedger';
 import { TurtleFill } from '../../utils/turtleExecution';
 import { formatKRW, formatOriginalCurrency } from '../portfolio-table/utils';
 import Modal from '../common/Modal';
@@ -59,13 +61,13 @@ const CleanupExecuteModal: React.FC<Props> = ({ executeCleanupAction }) => {
   const priceNum = parseFloat(fillPrice);
   const canSubmit = !blocked && !!fillDate && priceNum > 0 && !isSubmitting;
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!canSubmit || !asset) return; // 중복 클릭·미충족·차단 방지
     setIsSubmitting(true);
     setError(null);
     // 수량은 전량(코어가 실행 시점 asset.quantity를 사용) — 표시/전달값 일치
-    const res = await executeCleanupAction(action, { fillDate, fillPrice: priceNum, quantity: asset.quantity });
+    const res = await executeCleanupAction(action, { ...readTaxFields(new FormData(e.currentTarget)), fillDate, fillPrice: priceNum, quantity: asset.quantity });
     if (res.ok) {
       onClose();
     } else {
@@ -146,6 +148,7 @@ const CleanupExecuteModal: React.FC<Props> = ({ executeCleanupAction }) => {
             <div className="flex items-start gap-1.5 text-sm text-danger bg-danger-soft border border-danger/30 rounded-md px-3 py-2" role="alert"><CircleAlert className="h-4 w-4 mt-0.5 shrink-0" aria-hidden="true" />{error}</div>
           )}
 
+          {asset && <StockTaxFields exchange={asset.exchange} key={action.id} mode="fill" owner={asset.owner} bound={asset.taxAccount} categoryId={asset.categoryId} />}
         </form>
     </Modal>
   );

@@ -26,6 +26,8 @@ export type SaveQueueState = 'idle' | 'saving' | 'saved' | 'error';
 export interface SaveQueueOptions {
   /** Debounce window in milliseconds before a requested payload is saved. */
   debounceMs: number;
+  /** Verify remote state even when the local payload repeats. */
+  verifyDuplicates?: boolean;
   /** Performs the actual save. Resolve on success, reject on failure. */
   save: (payload: string) => Promise<void>;
   /** Optional observer notified on every state transition. */
@@ -39,6 +41,8 @@ export interface SaveQueue {
   dispose: () => void;
   /** Current queue state. */
   getState: () => SaveQueueState;
+  /** A further save is debouncing or queued behind the active one. */
+  hasWaiting: () => boolean;
 }
 
 export function createSaveQueue(options: SaveQueueOptions): SaveQueue {
@@ -75,7 +79,7 @@ export function createSaveQueue(options: SaveQueueOptions): SaveQueue {
         // save lands in a fresh pending (and is not lost).
         pending = null;
 
-        if (payload === lastSaved) {
+        if (!options.verifyDuplicates && payload === lastSaved) {
           // Byte-identical to the last successful save → skip silently.
           continue;
         }
@@ -114,6 +118,7 @@ export function createSaveQueue(options: SaveQueueOptions): SaveQueue {
         timer = null;
       }
     },
+    hasWaiting: () => !disposed && (timer !== null || pending !== null),
     getState(): SaveQueueState {
       return state;
     },

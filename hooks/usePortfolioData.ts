@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import { emptyTaxBook } from '../utils/taxBook';
 import { Asset, BuyRecord, PortfolioSnapshot, SellRecord, WatchlistItem, ExchangeRates, AllocationTargets } from '../types';
 import { useGoogleDriveSync } from './useGoogleDriveSync';
 import { runMigrationIfNeeded, migrateCategorySystem } from '../utils/migrateData';
@@ -14,9 +15,10 @@ import type { ActionItem } from '../types/actionQueue';
 import type { TurtlePosition, TurtleSettings } from '../types/turtle';
 import { DEFAULT_TURTLE_SETTINGS } from '../types/turtle';
 import { DEFAULT_VALUATION_SETTINGS, type ValuationSettings } from '../types/valuation';
+import { guardRestore } from '../utils/driveLedger';
 import { parsePortfolioPayload, type ParsedPortfolioPayload } from '../utils/parsePortfolioPayload';
 import { applyRestoredAlertSettings } from '../utils/alertSettingsStorage';
-import { mergeSaveSnapshot, type PortfolioSaveSnapshot, type PortfolioSavePatch } from '../types/portfolioSave';
+import { FILE_EXTRAS, mergeSaveSnapshot, type PortfolioSaveSnapshot, type PortfolioSavePatch } from '../types/portfolioSave';
 import { shouldRefreshPrices, LAST_PRICE_REFRESH_AT_KEY } from '../utils/priceFreshness';
 import { classifyHoldingMarkets } from '../utils/holdingMarkets';
 import { localDateString } from '../utils/localDate';
@@ -30,10 +32,12 @@ const log = createLogger('PortfolioData');
 // applyLoadedData가 상태에 반영한 "최종 해석값"들 — 복원 시 명시적 autosave에 그대로 넘겨
 // 현재 상태 기본값이 아니라 복원된 전 도메인이 Drive에 저장되도록 한다.
 interface AppliedResult {
+  [FILE_EXTRAS]: Record<string, unknown>;
   assets: Asset[];
   portfolioHistory: PortfolioSnapshot[];
   sellHistory: SellRecord[];
   buyHistory: BuyRecord[];
+  taxBook: import('../types/stockTax').TaxBook;
   watchlist: WatchlistItem[];
   exchangeRates: ExchangeRates;
   allocationTargets: AllocationTargets;
@@ -77,6 +81,7 @@ export const usePortfolioData = () => {
   const [assets, setAssets] = useState<Asset[]>([]);
   const [portfolioHistory, setPortfolioHistory] = useState<PortfolioSnapshot[]>([]);
   const [sellHistory, setSellHistory] = useState<SellRecord[]>([]);
+  const [taxBook, setTaxBook] = useState(emptyTaxBook);
   const [buyHistory, setBuyHistory] = useState<BuyRecord[]>([]);
   const [watchlist, setWatchlist] = useState<WatchlistItem[]>([]);
   const [exchangeRates, setExchangeRates] = useState<ExchangeRates>({ USD: 1450, JPY: 9.5 });
@@ -95,7 +100,7 @@ export const usePortfolioData = () => {
   const [lastUpdateDate, setLastUpdateDate] = useState<string | null>(null);
   const loadGeneration = useRef(0);
 
-  const { isSignedIn, googleUser, isInitializing, needsReAuth, handleSignIn, handleSignOut: hookSignOut, loadFromGoogleDrive: hookLoadFromGoogleDrive, autoSave: hookAutoSave } = useGoogleDriveSync({ onError: setError, onSuccessMessage: setSuccessMessage });
+  const { isSignedIn, googleUser, isInitializing, needsReAuth, handleSignIn, handleSignOut: hookSignOut, loadFromGoogleDrive: hookLoadFromGoogleDrive, autoSave: hookAutoSave, controls: ledger, blockLoad, markLocal, readConfirmed } = useGoogleDriveSync({ onError: setError, onSuccessMessage: setSuccessMessage });
 
   // ── 저장 경로 (5-A) ────────────────────────────────────────────────────────
   // 최신 스냅샷의 **단일 소스**. 렌더 클로저 대신 이 ref 에서 형제 도메인을 읽는다.
@@ -111,7 +116,7 @@ export const usePortfolioData = () => {
   //    이 ref 를 캡처하므로, 선언이 그보다 뒤로 가면 React Compiler 가 "hook 인자로 넘어간 값을
   //    수정" 위반으로 판정한다(react-hooks/immutability).
   const snapshotRef = useRef<PortfolioSaveSnapshot>({
-    assets, portfolioHistory, sellHistory, buyHistory, watchlist, exchangeRates,
+    assets, portfolioHistory, sellHistory, buyHistory, taxBook, watchlist, exchangeRates,
     allocationTargets, sellAlertDropRate, categoryStore, knowledgeBase,
     actionQueue, turtlePositions, turtleSettings, valuationSettings,
   });
@@ -120,11 +125,12 @@ export const usePortfolioData = () => {
   // (렌더 중 ref 쓰기는 금지이므로 effect 에서 동기화한다)
   useEffect(() => {
     snapshotRef.current = {
-      assets, portfolioHistory, sellHistory, buyHistory, watchlist, exchangeRates,
+      [FILE_EXTRAS]: snapshotRef.current[FILE_EXTRAS],
+      assets, portfolioHistory, sellHistory, buyHistory, taxBook, watchlist, exchangeRates,
       allocationTargets, sellAlertDropRate, categoryStore, knowledgeBase,
       actionQueue, turtlePositions, turtleSettings, valuationSettings,
     };
-  }, [assets, portfolioHistory, sellHistory, buyHistory, watchlist, exchangeRates,
+  }, [assets, portfolioHistory, sellHistory, buyHistory, taxBook, watchlist, exchangeRates,
       allocationTargets, sellAlertDropRate, categoryStore, knowledgeBase,
       actionQueue, turtlePositions, turtleSettings, valuationSettings]);
 
@@ -212,6 +218,7 @@ export const usePortfolioData = () => {
 
     const resolvedBuy = Array.isArray(data.buyHistory) ? data.buyHistory : [];
     setBuyHistory(resolvedBuy);
+    setTaxBook(loaded.taxBook);
     const resolvedSell = Array.isArray(data.sellHistory) ? data.sellHistory : [];
     setSellHistory(resolvedSell);
 
@@ -260,10 +267,11 @@ export const usePortfolioData = () => {
     setLastUpdateDate(savedLastUpdate);
 
     const applied: AppliedResult = {
+      [FILE_EXTRAS]: loaded[FILE_EXTRAS] ?? {},
       assets: driveAssets,
       portfolioHistory: resolvedHistory,
       sellHistory: resolvedSell,
-      buyHistory: resolvedBuy,
+      buyHistory: resolvedBuy, taxBook: loaded.taxBook,
       watchlist: resolvedWatchlist,
       exchangeRates: resolvedRates,
       allocationTargets: resolvedAlloc,
@@ -286,7 +294,7 @@ export const usePortfolioData = () => {
       markLoadStage('drive-load-start');
       const loaded = await hookLoadFromGoogleDrive();
       markLoadStage('drive-load-end');
-      if (loaded) {
+      {
         const applied = applyLoadedData(loaded, { source: 'drive' });
         markLoadStage('data-applied');
 
@@ -311,29 +319,22 @@ export const usePortfolioData = () => {
         }
 
         setSuccessMessage('Google Drive에서 포트폴리오를 불러왔습니다.');
-      } else {
-        setAssets([]);
-        setPortfolioHistory([]);
-        setSellHistory([]);
-        setBuyHistory([]);
-        setWatchlist([]);
-        setAllocationTargets({ weights: {} });
-        setSuccessMessage('Google Drive에 저장된 포트폴리오가 없습니다. 자산을 추가해주세요.');
       }
     } catch (error: unknown) {
-      log.error('Failed to load from Google Drive:', error);
-      const message = error instanceof Error ? error.message : '';
-      setError(`Google Drive에서 데이터를 불러오지 못했습니다.${message ? ` (${message})` : ''}`);
+      blockLoad();
+      log.error('Drive load failed', error instanceof Error ? error.name : 'load');
+      setError('Google Drive 원장을 열지 못해 저장을 중단했습니다.');
       setSuccessMessage(null); // '불러오는 중...' 진행 메시지 소거
       setTimeout(() => setError(null), 3000);
     }
-  }, [hookLoadFromGoogleDrive, applyLoadedData, setSuccessMessage]);
+  }, [hookLoadFromGoogleDrive, applyLoadedData, setSuccessMessage, blockLoad]);
 
   // 백업 복원 — 전 도메인을 공용 파이프라인으로 반영하고, 복원된 전 도메인을 명시적으로 1회 저장.
   // (기존 updateAllData 경로는 6개 도메인만 반영 → categoryStore/knowledgeBase/actionQueue/
   //  turtlePositions/turtleSettings/sellAlertDropRate가 현재 상태 기본값으로 재저장되는 유실 버그 P2)
   const restoreFromPayload = useCallback((content: string) => {
     const parsed = parsePortfolioPayload(content); // 잘못된 JSON이면 throw → 호출측 try-catch
+    guardRestore(snapshotRef.current, parsed);
     const applied = applyLoadedData(parsed, { source: 'restore' });
 
     // 테이블 레이아웃 복원 — UI 환경설정이므로 localStorage 경유 후 CustomEvent로 state 동기화.
@@ -384,7 +385,7 @@ export const usePortfolioData = () => {
       setAssets([]);
       setPortfolioHistory([]);
       setSellHistory([]);
-      setBuyHistory([]);
+      setBuyHistory([]); setTaxBook(emptyTaxBook());
       setWatchlist([]); // watchlist 초기화 추가
       setAllocationTargets({ weights: {} });
       setHasAutoUpdated(false);
@@ -410,6 +411,7 @@ export const usePortfolioData = () => {
     if (patch.assets !== undefined) setAssets(patch.assets);
     if (patch.portfolioHistory !== undefined) setPortfolioHistory(patch.portfolioHistory);
     if (patch.sellHistory !== undefined) setSellHistory(patch.sellHistory);
+    if (patch.taxBook !== undefined) setTaxBook(patch.taxBook);
     if (patch.buyHistory !== undefined) setBuyHistory(patch.buyHistory);
     if (patch.watchlist !== undefined) setWatchlist(patch.watchlist);
     if (patch.exchangeRates !== undefined) setExchangeRates(patch.exchangeRates);
@@ -423,7 +425,8 @@ export const usePortfolioData = () => {
     if (patch.valuationSettings !== undefined) setValuationSettings(patch.valuationSettings);
 
     if (opts.save !== false && isSignedIn) hookAutoSave(next);
-  }, [isSignedIn, hookAutoSave]);
+    else markLocal();
+  }, [isSignedIn, hookAutoSave, markLocal]);
 
   /**
    * 상태 변경 없이 **저장만** 한다(이미 setState 를 마친 경로·내보내기 등).
@@ -450,11 +453,12 @@ export const usePortfolioData = () => {
 
   const handleSignOut = useCallback(() => {
     ++loadGeneration.current;
+    snapshotRef.current = { ...snapshotRef.current, [FILE_EXTRAS]: {} };
     hookSignOut();
     setAssets([]);
     setPortfolioHistory([]);
     setSellHistory([]);
-    setBuyHistory([]);
+    setBuyHistory([]); setTaxBook(emptyTaxBook());
     setWatchlist([]);
     setAllocationTargets({ weights: {} });
     setSellAlertDropRate(15);
@@ -492,7 +496,7 @@ export const usePortfolioData = () => {
     assets, setAssets,
     portfolioHistory, setPortfolioHistory,
     sellHistory, setSellHistory,
-    buyHistory, setBuyHistory,
+    buyHistory, setBuyHistory, taxBook, setTaxBook,
     watchlist, setWatchlist,
     exchangeRates, setExchangeRates,
     allocationTargets, setAllocationTargets,
@@ -503,7 +507,7 @@ export const usePortfolioData = () => {
     turtlePositions, setTurtlePositions,
     turtleSettings, setTurtleSettings,
     valuationSettings, setValuationSettings,
-    isSignedIn, googleUser,
+    isSignedIn, googleUser, ledger, readConfirmed,
     isInitializing, needsReAuth,
     isLoading: isInitializing, // Alias for legacy support
     error, setError,

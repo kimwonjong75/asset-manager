@@ -1,4 +1,6 @@
 
+import { StockTaxFields } from './StockTaxFields';
+import { readTaxFields } from '../utils/stockLedger';
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { Asset, Currency, normalizeExchange } from '../types';
 import { getAllowedCategories, inferCategoryIdFromExchange, getCategoryName } from '../types/category';
@@ -103,10 +105,11 @@ const EditAssetModal: React.FC = () => {
     });
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (formData) {
-      onSave(formData);
+      const { taxAccount } = readTaxFields(new FormData(e.currentTarget));
+      onSave({ ...formData, taxAccount: formData.taxAccount ?? taxAccount });
     }
   };
 
@@ -234,6 +237,8 @@ const EditAssetModal: React.FC = () => {
               ))}
             </div>
             <p className="text-xs text-gray-400 mt-1">{OWNER_DESCRIPTIONS[getAssetOwner(formData)]}</p>
+            <StockTaxFields exchange={formData.exchange} mode="edit" key={formData.id + getAssetOwner(formData)} categoryId={formData.categoryId}
+              owner={getAssetOwner(formData)} bound={formData.taxAccount} />
           </div>
           <div>
             <label htmlFor="customName-edit" className={labelClasses}>표시용 종목명 (사용자 지정)</label>

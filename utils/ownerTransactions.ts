@@ -59,7 +59,7 @@ export function splitOwnerHolding(
     }
     const retainsPlan = owner === 'WONJONG' || input.balances.WONJONG.quantity === 0;
     children.push({
-      ...source, id: newIds[owner], owner, quantity, purchasePrice: price, purchaseExchangeRate: source.currency === Currency.KRW ? 1 : rate,
+      ...source, taxAccount: undefined, id: newIds[owner], owner, quantity, purchasePrice: price, purchaseExchangeRate: source.currency === Currency.KRW ? 1 : rate,
       name: withoutJointLabel(source.name) || source.ticker || source.name,
       customName: source.customName ? withoutJointLabel(source.customName) || undefined : undefined,
       ownerAllocation: { sourceId: source.id, date }, sellTransactions: undefined,
@@ -67,14 +67,7 @@ export function splitOwnerHolding(
       tradePlan: retainsPlan ? source.tradePlan : undefined, turtleDecisions: retainsPlan ? source.turtleDecisions : undefined,
     });
   }
-  // 구 매도 중 원가가 보유 자산에서 조회되던 경우에만 기존 표시의 근거를 보관한다.
-  const previousRate = source.purchaseExchangeRate ??
-    (source.priceOriginal > 0 ? source.currentPrice / source.priceOriginal : 1);
-  const sellHistory = mergeSellRecords(snapshot.sellHistory, [source]).map(sell => {
-    if (sell.assetId !== source.id || sell.originalPurchasePrice != null) return sell;
-    return { ...sell, originalPurchasePrice: source.purchasePrice,
-      originalPurchaseExchangeRate: sell.originalPurchaseExchangeRate ?? previousRate,
-      originalCurrency: sell.originalCurrency ?? source.currency };
-  });
+  // 잔고 분리는 과거 체결의 원가 증빙이 아니다.
+  const sellHistory = mergeSellRecords(snapshot.sellHistory, [source]);
   return { ok: true, assets: snapshot.assets.flatMap(a => a.id === source.id ? children : [a]), sellHistory };
 }

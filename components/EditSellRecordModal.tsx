@@ -85,6 +85,12 @@ const EditSellRecordModal: React.FC = () => {
   };
 
   const onClose = actions.closeEditSellRecord;
+  const linked = !!record.taxAccount || data.taxBook.events.some(e => e.recordId === record.id) ||
+    data.taxBook.reports.some(r => r.comparedIds?.includes(record.id));
+  if (linked) return <Modal open onClose={onClose} title="증빙이 연결된 매도" size="md">
+    <p className="text-sm text-gray-200">수익 통계의 증빙 대조에서 정정·취소 자료를 선택하세요. 원거래와 정정 이력은 함께 보존됩니다.</p>
+    <p className="mt-2 break-all text-xs text-gray-400">원거래 ID · {record.id}</p>
+  </Modal>;
   const inputClasses = "w-full bg-gray-700 border border-gray-600 rounded-md py-2 px-3 text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition";
   const labelClasses = "block text-sm font-medium text-gray-300 mb-1";
 

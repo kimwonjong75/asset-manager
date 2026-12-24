@@ -1,3 +1,5 @@
+import { StockTaxFields } from './StockTaxFields';
+import { readTaxFields } from '../utils/stockLedger';
 import React, { useState, useEffect, useCallback, useRef, useId } from 'react';
 import { Asset, Currency, SymbolSearchResult, normalizeExchange } from '../types';
 import { getAllowedCategories, inferCategoryIdFromExchange, getCategoryBaseType, getCategoryName } from '../types/category';
@@ -266,7 +268,7 @@ const AddNewAssetModal: React.FC = () => {
     const isDuplicate = assets.some(
       asset => asset.ticker.toUpperCase() === ticker.toUpperCase() &&
                normalizeExchange(asset.exchange) === normalizeExchange(exchange) &&
-               getAssetOwner(asset) === owner
+               getAssetOwner(asset) === owner && !asset.taxAccount
     );
     setDuplicateError(isDuplicate ? `이미 ${OWNER_LABELS[owner]} 계정에 존재하는 자산입니다.` : null);
   }, [ticker, exchange, owner, assets]);
@@ -276,7 +278,7 @@ const AddNewAssetModal: React.FC = () => {
     ? '모든 필드를 입력해주세요.'
     : null;
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     // 검증 실패 → 인라인 문구(티커 칸 아래·버튼 위)로 보여주고 중단. 중복은 duplicateError 가 즉시 표시.
     if (tickerError || fieldsError || duplicateError) {
@@ -286,7 +288,7 @@ const AddNewAssetModal: React.FC = () => {
     const isDuplicateSubmit = assets.some(
       asset => asset.ticker.toUpperCase() === ticker.toUpperCase() &&
                normalizeExchange(asset.exchange) === normalizeExchange(exchange) &&
-               getAssetOwner(asset) === owner
+               getAssetOwner(asset) === owner && !asset.taxAccount
     );
     if (isDuplicateSubmit) {
       setDuplicateError(`이미 ${OWNER_LABELS[owner]} 계정에 존재하는 자산입니다.`);
@@ -295,6 +297,7 @@ const AddNewAssetModal: React.FC = () => {
     // [핵심 수정] selectedName을 name으로 전달
     // P2a: 자산 추가 결과(AddAssetResult)를 받아 성공 시에만 매매 계획을 별도 커밋한다(자산 추가 로직 무변경).
     const result = await onAddAsset({
+      ...readTaxFields(new FormData(e.currentTarget)),
       ticker,
       quantity: parseFloat(quantity),
       purchasePrice: parseFloat(purchasePrice),
@@ -485,6 +488,7 @@ const AddNewAssetModal: React.FC = () => {
                   ))}
                 </div>
                 <p className="text-xs text-gray-400 mt-1">{OWNER_DESCRIPTIONS[owner]}</p>
+                <StockTaxFields exchange={exchange} key={owner + ticker + exchange} categoryId={category} owner={owner} mode="new" />
             </div>
             <div>
                 <label className={labelClasses}>거래소/시장</label>

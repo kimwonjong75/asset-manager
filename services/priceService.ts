@@ -3,6 +3,7 @@ import { isCryptoExchange } from './historicalPriceService';
 import { AssetCategory, Currency, normalizeExchange } from '../types';
 import { isBaseType } from '../types/category';
 import { AssetDataResult, PriceAPIResponse, PriceItem } from '../types/api';
+import { MAX_REASONABLE_EXCHANGE_RATES } from '../utils/portfolioMetrics';
 import { CLOUD_RUN_BASE_URL } from '../constants/api';
 import { createLogger } from '../utils/logger';
 import { resolveMarketCurrency } from '../utils/marketCurrency';
@@ -287,7 +288,8 @@ export async function fetchCurrentExchangeRate(from: Currency, to: Currency): Pr
  * @param date YYYY-MM-DD 형식
  */
 export async function fetchHistoricalExchangeRate(date: string, from: Currency, to: Currency): Promise<number> {
-    const cacheKey = `hist-${date}-${from}-${to}`;
+    if (from === to) return 1;
+    const cacheKey = `observed-hist-${date}-${from}-${to}`;
     const cached = getCachedExchangeRate(cacheKey);
     if (cached !== null) return cached;
 
@@ -301,12 +303,14 @@ export async function fetchHistoricalExchangeRate(date: string, from: Currency, 
         if (!response.ok) throw new Error(`API Error: ${response.status}`);
 
         const data = await response.json();
-        const rate = data.rate || DEFAULT_EXCHANGE_RATES[`${from}-${to}`] || 1;
+        const rate: unknown = data.rate;
+        const limit = to === Currency.KRW ? MAX_REASONABLE_EXCHANGE_RATES[from] : undefined;
+        if (typeof rate !== 'number' || !Number.isFinite(rate) || rate <= 0 || (to === Currency.KRW && rate === 1) || (limit && rate > limit)) throw new Error('환율 미확인');
         setCachedExchangeRate(cacheKey, rate);
         log.debug(`Fetched historical: ${date} ${from}→${to} = ${rate}`);
         return rate;
     } catch (e) {
-        log.error('fetchHistoricalExchangeRate failed:', e);
-        return DEFAULT_EXCHANGE_RATES[`${from}-${to}`] || 1;
+        log.warn('거래일 환율 조회 실패');
+        throw new Error('거래일 환율을 확인하지 못해 저장을 보류했습니다.', { cause: e });
     }
 }

@@ -13,6 +13,7 @@ import { useMarketData } from '../hooks/useMarketData';
 import { useAssetActions } from '../hooks/useAssetActions';
 import { usePortfolioStats } from '../hooks/usePortfolioStats';
 import { usePortfolioHistory } from '../hooks/usePortfolioHistory';
+import { previewComparisons } from '../utils/taxRecovery';
 import { usePortfolioExport } from '../hooks/usePortfolioExport';
 import { useEnrichedIndicators, requestEnrichedRefreshAfterPriceRefresh } from '../hooks/useEnrichedIndicators';
 import { markLoadStage } from '../utils/loadTiming';
@@ -116,13 +117,13 @@ const loadChartMAConfigs = (): MALineConfig[] => {
 export const PortfolioProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   // 핵심 데이터/인증/저장 훅
   const {
-    assets, setAssets,
+    assets,
     portfolioHistory, setPortfolioHistory,
-    sellHistory, setSellHistory,
-    buyHistory, setBuyHistory,
-    watchlist, setWatchlist,
-    exchangeRates, setExchangeRates,
-    allocationTargets, setAllocationTargets,
+    sellHistory,
+    buyHistory, taxBook,
+    watchlist,
+    exchangeRates,
+    allocationTargets,
     sellAlertDropRate: persistedSellAlertDropRate,
     // 개별 setter 는 더 이상 필요 없다 — commitPortfolio 가 setState + 저장을 함께 처리한다.
     categoryStore,
@@ -131,7 +132,7 @@ export const PortfolioProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     turtlePositions,
     turtleSettings,
     valuationSettings,
-    isSignedIn, googleUser, needsReAuth,
+    isSignedIn, googleUser, needsReAuth, ledger, readConfirmed,
     isInitializing: isAuthInitializing,
     isLoading: isAuthLoading,
     error, setError,
@@ -164,7 +165,8 @@ export const PortfolioProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   });
 
   // 백업 훅
-  const backup = useBackup({ isSignedIn });
+  const backup = useBackup({ isSignedIn: isSignedIn && !ledger.storageNotice && !needsReAuth,
+    readConfirmed, onError:setError, onProgress:setSuccessMessage });
 
   // 시장 요약(금 김치 프리미엄 + 환율) 훅 (앱 레벨).
   // 마운트 즉시 스스로 fresh 조회하므로 별도 초기 fetch 효과가 필요 없다 —
@@ -227,10 +229,10 @@ export const PortfolioProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   // P4: 일일 백업은 시세 갱신 여부와 무관하게 "시세가 준비된 날" 1회 — 신선도 게이트가 갱신을 건너뛴
   // 날에도 백업이 빠지지 않도록 자동 갱신 effect에서 분리했다(중복 방지는 useBackup의 날짜 키가 담당).
   useEffect(() => {
-    if (isSignedIn && hasAutoUpdated && assets.length > 0 && !isMarketLoading) {
+    if (isSignedIn && hasAutoUpdated && assets.length > 0 && !isMarketLoading && !ledger.savePending) {
       backup.performBackup();
     }
-  }, [isSignedIn, hasAutoUpdated, assets.length, isMarketLoading, backup.performBackup]);
+  }, [isSignedIn, hasAutoUpdated, assets.length, isMarketLoading, ledger.savePending, backup.performBackup]);
 
   // P4: 탭이 다시 보일 때(visibilitychange) 신선도 게이트를 재확인 — 앱을 켜 둔 채 오래 방치한 뒤
   // 돌아왔을 때도 "오래됐으면" 갱신한다(useMarketOverview의 visibilitychange 패턴과 동일).
@@ -673,25 +675,9 @@ export const PortfolioProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
   // 내보내기/저장 훅
   const { saveToDrive, exportJson, importJsonPrompt, exportCsv } = usePortfolioExport({
-    assets,
-    portfolioHistory,
-    sellHistory,
-    buyHistory,
-    watchlist,
-    exchangeRates,
-    allocationTargets,
+    assets, exchangeRates, getSnapshot, commitPortfolio,
     plBasis: valuationSettings.plBasis,
-    isSignedIn,
-    saveNow,
-    setError,
-    setSuccessMessage,
-    setAssets,
-    setPortfolioHistory,
-    setSellHistory,
-    setBuyHistory,
-    setWatchlist,
-    setExchangeRates,
-    setAllocationTargets,
+    isSignedIn, saveNow, setError, setSuccessMessage,
   });
 
   const handleTabChange = (requested: UIState['activeTab']) => {
@@ -736,7 +722,7 @@ export const PortfolioProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       assets,
       portfolioHistory,
       sellHistory,
-      buyHistory,
+      buyHistory, taxBook,
       watchlist,
       exchangeRates,
       allocationTargets,
@@ -751,7 +737,7 @@ export const PortfolioProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       isLoading,
       failedAssetIds,
       isSignedIn,
-      needsReAuth,
+      needsReAuth, ledger,
       userEmail: googleUser?.email ?? null,
       isInitializing,
       error,
@@ -818,6 +804,8 @@ export const PortfolioProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       actionQueueSummary, visibleActionQueue,
       compactableActions,
       showAlertPopup,
+      lastBackup: backup.lastBackup,
+      isExporting: backup.isExporting,
       backupList: backup.backupList,
       backupSettings: backup.backupSettings,
       isBackingUp: backup.isBackingUp,
@@ -834,6 +822,13 @@ export const PortfolioProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       saveToDrive,
       exportJson,
       importJsonPrompt,
+      addComparisons: proof => {
+        if (!isSignedIn || needsReAuth || ledger.storageNotice) return false;
+        const plan = previewComparisons(getSnapshot(), proof);
+        if (!plan.changed) return false;
+        commitPortfolio({ taxBook: plan.taxBook });
+        return true;
+      },
       exportCsv,
       signIn: async () => { await handleSignIn(); },
       signOut: async () => { handleSignOut(); },
@@ -854,16 +849,16 @@ export const PortfolioProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         commitPortfolio({ assets: newAssets });
       },
       deleteAsset: handleDeleteAsset,
-      confirmSell: async (id: string, sellDate: string, sellPrice: number, sellQuantity: number, currency: Currency) => {
+      confirmSell: async (id: string, sellDate: string, sellPrice: number, sellQuantity: number, currency: Currency, evidence?: import('../types/stockTax').FillEvidence) => {
         // [수정] Context의 인터페이스와 useAssetActions 구현체의 파라미터 순서 불일치 해결
         // Context: (id, sellDate, sellPrice, sellQuantity, currency)
         // Hook: (assetId, sellQuantity, sellPrice, sellDate, settlementCurrency)
-        return await handleConfirmSell(id, sellQuantity, sellPrice, sellDate, currency);
+        return await handleConfirmSell(id, sellQuantity, sellPrice, sellDate, currency, false, evidence);
       },
       editSellRecord: handleEditSellRecord,
       deleteSellRecord: handleDeleteSellRecord,
-      confirmBuyMore: async (id: string, buyDate: string, buyPrice: number, buyQuantity: number) => {
-        return await handleConfirmBuyMore(id, buyQuantity, buyPrice, buyDate);
+      confirmBuyMore: async (id: string, buyDate: string, buyPrice: number, buyQuantity: number, evidence?: import('../types/stockTax').FillEvidence) => {
+        return await handleConfirmBuyMore(id, buyQuantity, buyPrice, buyDate, undefined, evidence);
       },
       addWatchItem: handleAddWatchItem,
       updateWatchItem: handleUpdateWatchItem,
@@ -1044,7 +1039,7 @@ export const PortfolioProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       // 렌더 클로저(watchlist/turtlePositions)가 stale일 수 있다(§8 stale 규약).
       recordTurtleSell: async (input: RecordTurtleSellInput): Promise<RecordTurtleSellOutcome> => {
         const result = await handleConfirmSell(input.assetId, input.sellQuantity, input.sellPrice,
-          input.sellDate, input.settlementCurrency, input.addToWatchlist);
+          input.sellDate, input.settlementCurrency, input.addToWatchlist, input.evidence);
         if (!result.ok) return result;
         return {
           ok: true, sellRecordId: result.sellRecordId, assetClosed: result.assetClosed, updatedAsset: result.updatedAsset,
@@ -1066,7 +1061,7 @@ export const PortfolioProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           if (inherited) delete inherited.confirmedUnitCostKRW;
           const form = {
             ticker: watch.ticker, exchange: watch.exchange, name: watch.name, categoryId: watch.categoryId,
-            owner: watch.owner, holdingPolicy: inherited, currency: watch.currency ?? input.currency,
+            owner: watch.owner ?? input.taxAccount?.owner, taxAccount: input.taxAccount, evidence: input.evidence, holdingPolicy: inherited, currency: watch.currency ?? input.currency,
             quantity: input.quantity, purchasePrice: input.fillPrice, purchaseDate: input.fillDate,
           };
           const added = await handleAddAsset(form, undefined, (snapshot, asset) => {
@@ -1102,7 +1097,7 @@ export const PortfolioProvider: React.FC<{ children: React.ReactNode }> = ({ chi
             return result.ok
               ? { ok: true, positions: snapshot.turtlePositions.map(p => p.id === position.id ? result.position : p) }
               : result;
-          });
+          }, input.evidence);
         if (!bought.ok) return bought;
         return { ok: true, assetId: bought.assetId, positionId: input.positionId };
       },
@@ -1120,7 +1115,8 @@ export const PortfolioProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       // 시장 요약(금 김치 프리미엄 + 환율)
       refreshMarketOverview,
       // 백업
-      performBackup: () => backup.performBackup(),
+      exportConfirmed: backup.exportConfirmed,
+      performBackup: () => backup.performBackup(true),
       loadBackupList: backup.loadBackupList,
       restoreBackup: async (fileId: string) => {
         const content = await backup.restoreBackup(fileId);
@@ -1130,7 +1126,7 @@ export const PortfolioProvider: React.FC<{ children: React.ReactNode }> = ({ chi
             restoreFromPayload(content);
             setSuccessMessage('백업에서 데이터가 복원되었습니다.');
           } catch {
-            setError('백업 데이터 파싱에 실패했습니다.');
+            setError('복원 중단. 백업 형식과 최신 거래·세무 자료 누락 여부를 확인하세요.');
             setTimeout(() => setError(null), 3000);
           }
         }

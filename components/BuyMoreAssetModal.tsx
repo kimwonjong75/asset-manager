@@ -1,6 +1,8 @@
 // components/BuyMoreAssetModal.tsx
 // 보유 종목 추가매수 모달
 
+import { StockTaxFields } from './StockTaxFields';
+import { readTaxFields } from '../utils/stockLedger';
 import React, { useState, useRef, useId } from 'react';
 import { Currency, CURRENCY_SYMBOLS } from '../types';
 import type { OwnerTradeTarget } from '../types/ownerTrade';
@@ -90,7 +92,7 @@ function BuyForm(target: OwnerTradeTarget) {
   const priceInvalid = errorShown && ((missingFields && !buyPrice) || priceNotPositive);
   const quantityInvalid = errorShown && ((missingFields && !buyQuantity) || quantityNotPositive);
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
 
     if (formError) {
@@ -101,7 +103,8 @@ function BuyForm(target: OwnerTradeTarget) {
     const quantity = parseFloat(buyQuantity);
     const price = parseFloat(buyPrice);
 
-    const result = await record(buyDate, price, quantity);
+    const { taxAccount, evidence } = readTaxFields(new FormData(e.currentTarget));
+    const result = await record(buyDate, price, quantity, taxAccount, evidence);
 
     // 불타기 체결 기록(P2b) — 이미 활성 계획이 있고, 남은 단계가 있고, 사전 검사를 통과했을 때만.
     // 매수 자체는 이미 확정됐다 — 계획 반영이 실패해도 롤백하지 않는다(액션이 사유를 표면화).
@@ -357,6 +360,7 @@ function BuyForm(target: OwnerTradeTarget) {
             </div>
           )}
 
+          <StockTaxFields exchange={asset.exchange} categoryId={asset.categoryId} mode={position ? 'fill' : 'new'} owner={target.owner} bound={position?.taxAccount} />
           <OwnerTradeBalance target={target} change={Number(buyQuantity)} />
           {errorShown && <FieldError id={formErrorId}>{formError}</FieldError>}
         </form>

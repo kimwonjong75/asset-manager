@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { encodePortfolio } from '../utils/portfolioCodec';
+import { parsePortfolioPayload } from '../utils/parsePortfolioPayload';
+import { reviewStockTax } from '../utils/taxReview';
 import { useAssetActions } from '../hooks/useAssetActions';
 import { Currency, type Asset } from '../types';
 import { mergeSaveSnapshot, type PortfolioSaveSnapshot } from '../types/portfolioSave';
@@ -16,7 +19,7 @@ const asset: Asset = { id: 'synth', name: '합성', ticker: 'SYNTH', categoryId:
   currency: Currency.KRW, owner: 'WONJONG', quantity: 5, purchasePrice: 100, purchaseDate: '2026-10-01',
   currentPrice: 114, priceOriginal: 114, highestPrice: 130, holdingPolicy: { mode: 'exit-at-cost', sellCostPct: 0 } };
 const family: Asset = { ...asset, id: 'family-synth', owner: 'YUSEON', holdingPolicy: { mode: 'hold' } };
-let snapshot: PortfolioSaveSnapshot = { assets: [asset, family], sellHistory: [], buyHistory: [], watchlist: [],
+let snapshot: PortfolioSaveSnapshot = { assets: [asset, family], sellHistory: [], buyHistory: [], taxBook: { schema: 1, events: [], reports: [], balances: [], policies: [] }, watchlist: [],
   portfolioHistory: [], exchangeRates: { USD: 1500, JPY: 10 }, allocationTargets: { weights: {} },
   sellAlertDropRate: 10, categoryStore: DEFAULT_CATEGORY_STORE, actionQueue: [], turtlePositions: [],
   knowledgeBase: { version: 2, sources: [], claims: [], rules: [], journal: [], lastUpdated: '2026-10-01' },
@@ -85,4 +88,36 @@ assert.deepEqual(buy, { ok: false, reason: 'policy-blocked' });
 assert.equal(commits, 3, '불타기 검증 실패 시 매수 원장 쓰기 없음');
 assert.equal(snapshot.buyHistory.length, 0);
 assert.deepEqual(snapshot.assets, [family]);
+const before = globalThis.fetch;
+try {
+  const custodian = { owner: 'WONJONG', broker: 'synthetic', account: 'one', method: 'FIFO' } as const;
+  const overseas: Asset = { ...asset, currency: Currency.USD, exchange: 'NASDAQ', categoryId: 2,
+    id: 'foreign', taxAccount: custodian, holdingPolicy: undefined };
+  snapshot = { ...snapshot, assets: [overseas, { ...overseas, id: 'unknown', taxAccount: undefined }] };
+  const unassigned = await actions.handleConfirmSell('unknown', 1, 150, '2024-01-02');
+  assert.equal(unassigned.ok, false);
+  const other = { ...custodian, owner: 'YUSEON' as const, account: 'two' };
+  const evidence = { settlementDate: '2024-01-08', amountKRW: 120000, feeKRW: 0, taxKRW: 0, costsIncluded: false };
+  globalThis.fetch = async () => new Response(JSON.stringify({ rate: 1200 }));
+  const initial = await actions.handleAddAsset({ categoryId: 2, currency: Currency.USD, ticker: overseas.ticker, exchange: 'NASDAQ',
+    owner: 'YUSEON', taxAccount: other, quantity: 1, purchasePrice: 100, purchaseDate: '2024-01-04', evidence }, overseas.id);
+  assert(initial.ok);
+  const extra = await actions.handleConfirmBuyMore(initial.asset.id, 1, 200, '2024-01-05', undefined,
+    { ...evidence, amountKRW: 300000, settlementDate: '2024-01-09' });
+  assert(extra.ok);
+  const sold = await actions.handleConfirmSell(initial.asset.id, 1, 180, '2024-01-08', Currency.USD, false,
+    { ...evidence, amountKRW: 250000, feeKRW: 50, settlementDate: '2024-01-10' });
+  assert(sold.ok);
+  const reloaded = parsePortfolioPayload(encodePortfolio(JSON.stringify(snapshot)));
+  assert.equal(reloaded.buyHistory.length, 2);
+  assert.equal(reloaded.taxBook.events.length, 3);
+  assert.equal(reloaded.taxBook.calculated?.sales[0].netKRW, 129950);
+  assert.equal(reloaded.taxBook.calculated?.lots[1].remainingKRW, 300000);
+  assert.equal(reloaded.assets.find(a => a.id === overseas.id)?.quantity, 5);
+  assert.equal(reviewStockTax(reloaded.taxBook, reloaded.sellHistory, 'WONJONG', 2024, snapshot.exchangeRates).ledger, null);
+  assert.equal(reviewStockTax(reloaded.taxBook, reloaded.sellHistory, 'YUSEON', 2024, snapshot.exchangeRates).ledger?.netKRW, 129950);
+  assert.equal(commits, 6);
+} finally {
+  globalThis.fetch = before;
+}
 process.stdout.write('실제 체결 훅의 미체결·부분·전량·재시도·계정·감시·불타기 원자성 통과\n');

@@ -80,7 +80,8 @@ function mkAsset(p: Partial<Asset> & { id: string; currency: Currency; quantity:
   const r = buildBuyMoreMutation({ asset, assets: [asset], buyExchangeRate: 1450, buyPrice: 120, buyQuantity: 10, buyDate: '2026-07-05' });
   check('USD 총수량 20', r.updatedAsset.quantity, 20);
   checkClose('USD 가중평균 단가 110', r.updatedAsset.purchasePrice, 110); // (10×100+10×120)/20
-  checkClose('USD 가중평균 환율 1425', r.updatedAsset.purchaseExchangeRate!, 1425); // (10×1400+10×1450)/20
+  checkClose('USD 매입총액 가중 환율', r.updatedAsset.purchaseExchangeRate!, 3_140_000 / 2200);
+  checkClose('USD 원가 보존', r.updatedAsset.purchaseExchangeRate! * r.updatedAsset.purchasePrice * 20, 3_140_000);
 }
 
 // ── 결과 ──

@@ -27,6 +27,7 @@
 import { Asset, AssetSnapshot, Currency, ExchangeRates, SellRecord } from '../types';
 import { AssetMetrics, EnrichedAsset } from '../types/ui';
 import type { PLBasis } from '../types/valuation';
+import { isForeignStock } from './stockLedger';
 import { resolveRate } from './exchangeRateCache';
 import { splitRealizedPL } from './soldPLBreakdown';
 import { isCryptoExchange } from './marketCurrency';
@@ -227,47 +228,21 @@ const getSellAmountKRW = (record: SellRecord, exchangeRates: ExchangeRates): num
   return record.sellPrice * record.sellQuantity;
 };
 
-/** 'krw' 경로의 매수원가(KRW) — 저장된 매수원본 → 보유 자산 폴백 → 복원 불가(=매도금액) 순. */
-const krwCostBasis = (
-  record: SellRecord,
-  liveAsset: Asset | undefined,
-  sellAmountKRW: number,
-): { purchaseValueKRW: number; hasCostBasis: boolean } => {
-  // 1. 저장된 매수 원본 정보
-  if (record.originalPurchasePrice && record.originalPurchasePrice > 0) {
-    const currency = record.originalCurrency || Currency.KRW;
-    const rate = record.originalPurchaseExchangeRate || 1;
-    const value = currency === Currency.KRW
-      ? record.originalPurchasePrice * record.sellQuantity
-      : record.originalPurchasePrice * rate * record.sellQuantity;
-    return { purchaseValueKRW: value, hasCostBasis: true };
+/** 원가가 없는 구 매도는 집계에서 제외한다. 현재 잔고와 연결하지 않는다. */
+const krwCostBasis = (record: SellRecord, sellAmountKRW: number) => {
+  const currency = resolveRecordCurrency(record);
+  const rate = currency === Currency.KRW ? 1 : record.originalPurchaseExchangeRate;
+  if (!record.originalCurrency && !record.settlementCurrency && isForeignStock(record.categoryId)) {
+    return { purchaseValueKRW: sellAmountKRW, hasCostBasis: false };
   }
-
-  // 2. 저장 정보가 없고 현재 보유 자산이 남아 있는 경우 (구 레코드 호환)
-  if (liveAsset) {
-    if (liveAsset.currency === Currency.KRW) {
-      return { purchaseValueKRW: liveAsset.purchasePrice * record.sellQuantity, hasCostBasis: true };
-    }
-    if (liveAsset.purchaseExchangeRate) {
-      return {
-        purchaseValueKRW: liveAsset.purchasePrice * liveAsset.purchaseExchangeRate * record.sellQuantity,
-        hasCostBasis: true,
-      };
-    }
-    if (liveAsset.priceOriginal > 0) {
-      const impliedRate = liveAsset.currentPrice / liveAsset.priceOriginal;
-      return { purchaseValueKRW: liveAsset.purchasePrice * impliedRate * record.sellQuantity, hasCostBasis: true };
-    }
-    return { purchaseValueKRW: liveAsset.purchasePrice * record.sellQuantity, hasCostBasis: true };
+  if (record.originalPurchasePrice && record.originalPurchasePrice > 0 && rate && rate > 0 && Number.isFinite(rate)) {
+    return { purchaseValueKRW: record.originalPurchasePrice * rate * record.sellQuantity, hasCostBasis: true };
   }
-
-  // 3. 자산도 삭제되고 이력에도 매수 정보가 없음 → 매수금액=매도금액으로 두어 실현손익 0 고정
   return { purchaseValueKRW: sellAmountKRW, hasCostBasis: false };
 };
 
-/** 매도 레코드의 원통화 판정 — 저장된 원본 통화 → 보유 자산 → 결제 통화 → KRW. */
-const resolveRecordCurrency = (record: SellRecord, liveAsset: Asset | undefined): Currency =>
-  record.originalCurrency ?? liveAsset?.currency ?? record.settlementCurrency ?? Currency.KRW;
+const resolveRecordCurrency = (record: SellRecord): Currency =>
+  record.originalCurrency ?? record.settlementCurrency ?? Currency.KRW;
 
 /** 'native' 경로의 매도 단가(원통화). 복원 불가면 undefined → 'krw' 경로로 폴백한다. */
 const nativeSellUnit = (record: SellRecord, currency: Currency): number | undefined => {
@@ -280,20 +255,18 @@ const nativeSellUnit = (record: SellRecord, currency: Currency): number | undefi
 };
 
 /** 'native' 경로의 매수 단가(원통화). 없으면 undefined → 실현손익 0 + hasCostBasis:false. */
-const nativeBuyUnit = (record: SellRecord, liveAsset: Asset | undefined, currency: Currency): number | undefined => {
+const nativeBuyUnit = (record: SellRecord): number | undefined => {
   if (record.originalPurchasePrice && record.originalPurchasePrice > 0) return record.originalPurchasePrice;
-  if (liveAsset && liveAsset.currency === currency) return liveAsset.purchasePrice;
   return undefined;
 };
 
 const computeSoldRecordPLKRW = (
   record: SellRecord,
-  liveAsset: Asset | undefined,
   exchangeRates: ExchangeRates,
   currency: Currency,
 ): SoldRecordPL => {
   const sellAmountKRW = getSellAmountKRW(record, exchangeRates);
-  const { purchaseValueKRW, hasCostBasis } = krwCostBasis(record, liveAsset, sellAmountKRW);
+  const { purchaseValueKRW, hasCostBasis } = krwCostBasis(record, sellAmountKRW);
   const realizedKRW = sellAmountKRW - purchaseValueKRW;
   return {
     currency,
@@ -317,24 +290,24 @@ const computeSoldRecordPLKRW = (
  */
 export const computeSoldRecordPL = (
   record: SellRecord,
-  liveAsset: Asset | undefined,
+  _liveAsset: Asset | undefined,
   exchangeRates: ExchangeRates,
   plBasis: PLBasis,
 ): SoldRecordPL => {
-  const currency = resolveRecordCurrency(record, liveAsset);
+  const currency = resolveRecordCurrency(record);
 
   if (plBasis !== 'native' || currency === Currency.KRW) {
-    return computeSoldRecordPLKRW(record, liveAsset, exchangeRates, currency);
+    return computeSoldRecordPLKRW(record, exchangeRates, currency);
   }
 
   const sellUnit = nativeSellUnit(record, currency);
   if (sellUnit === undefined) {
-    return computeSoldRecordPLKRW(record, liveAsset, exchangeRates, currency);
+    return computeSoldRecordPLKRW(record, exchangeRates, currency);
   }
 
   const rate = resolveRate(currency, exchangeRates);
   const sellAmountKRW = sellUnit * record.sellQuantity * rate;
-  const buyUnit = nativeBuyUnit(record, liveAsset, currency);
+  const buyUnit = nativeBuyUnit(record);
 
   if (buyUnit === undefined) {
     // 매수정보 없음 → 실현손익 정확히 0 (splitRealizedPL이 건수에서 제외)
@@ -360,6 +333,7 @@ export const computeSoldRecordPL = (
 };
 
 export interface SoldAssetsStats {
+  unresolvedCount: number;
   totalSoldAmount: number;
   totalSoldPurchaseValue: number;
   totalSoldProfit: number;
@@ -386,8 +360,8 @@ export const computeSoldAssetsStats = (
     computeSoldRecordPL(record, assets.find(a => a.id === record.assetId), exchangeRates, options.plBasis));
 
   const totalSoldAmount = perRecord.reduce((sum, r) => sum + r.sellAmountKRW, 0);
-  const totalSoldPurchaseValue = perRecord.reduce((sum, r) => sum + r.purchaseValueKRW, 0);
-  const totalSoldProfit = totalSoldAmount - totalSoldPurchaseValue;
+  const totalSoldPurchaseValue = perRecord.reduce((sum, r) => sum + (r.hasCostBasis ? r.purchaseValueKRW : 0), 0);
+  const totalSoldProfit = perRecord.reduce((sum, r) => sum + r.realizedKRW, 0);
   const soldReturn = totalSoldPurchaseValue === 0 ? 0 : (totalSoldProfit / totalSoldPurchaseValue) * 100;
   const breakdown = splitRealizedPL(perRecord.map(r => r.realizedKRW));
 
@@ -397,6 +371,7 @@ export const computeSoldAssetsStats = (
     totalSoldProfit,
     soldReturn,
     soldCount: sellHistory.length,
+    unresolvedCount: perRecord.filter(p => !p.hasCostBasis).length,
     ...breakdown,
   };
 };

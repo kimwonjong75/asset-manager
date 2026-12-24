@@ -1,3 +1,6 @@
+import { accountKey, isForeignStock, recordTrade, validAccount } from '../utils/stockLedger';
+import type { FillEvidence } from '../types/stockTax';
+import { csvNumber, readTradeCsv } from '../utils/tradeCsv';
 import { useCallback, useRef, useState } from 'react';
 import { Asset, AssetCategory, BulkUploadResult, Currency, ExchangeRates, NewAssetForm, SellRecord, WatchlistItem, normalizeExchange } from '../types';
 import type { PortfolioSaveSnapshot } from '../types/portfolioSave';
@@ -32,6 +35,8 @@ function validFillDate(value: string): boolean {
 }
 
 function conflictsWithHolding(existing: Asset, candidate: Asset): boolean {
+  if (validAccount(existing.taxAccount) && validAccount(candidate.taxAccount) && !hasUnresolvedOwners(existing) &&
+      accountKey(existing.taxAccount) !== accountKey(candidate.taxAccount)) return false;
   return sameOwnerInstrument(existing, candidate) &&
     (hasUnresolvedOwners(existing) || getAssetOwner(existing) === getAssetOwner(candidate));
 }
@@ -49,7 +54,6 @@ interface UseAssetActionsProps {
 
 export const useAssetActions = ({
   assets,
-  exchangeRates,
   isSignedIn,
   getSnapshot,
   commitPortfolioPatch,
@@ -63,7 +67,7 @@ export const useAssetActions = ({
   const activeTrades = useRef(new Set<string>());
 
   // 자산 추가 - [수정] name 파라미터 추가
-  const handleAddAsset = useCallback(async (newAssetData: NewAssetForm & { name?: string }, sourceAssetId?: string, linkTurtle?: LinkTurtleBuy): Promise<AddAssetResult> => {
+  const handleAddAsset = useCallback(async ({ evidence, ...newAssetData }: NewAssetForm & { name?: string }, sourceAssetId?: string, linkTurtle?: LinkTurtleBuy): Promise<AddAssetResult> => {
     if (!isSignedIn) {
       setError('Google Drive 로그인 후 자산을 추가할 수 있습니다.');
       setTimeout(() => setError(null), 3000);
@@ -74,6 +78,10 @@ export const useAssetActions = ({
     try {
       if (!isPositive(newAssetData.quantity) || !isPositive(newAssetData.purchasePrice) || !validFillDate(newAssetData.purchaseDate)) {
         setError('매수일과 0보다 큰 수량·단가를 입력해 주세요.');
+        return { ok: false, reason: 'invalid-fill' };
+      }
+      if (isForeignStock(newAssetData.categoryId, newAssetData.exchange) && (!validAccount(newAssetData.taxAccount) || newAssetData.owner !== newAssetData.taxAccount.owner)) {
+        setError('해외주식은 실제 보유자와 증권사·계좌를 확인해 주세요.');
         return { ok: false, reason: 'invalid-fill' };
       }
       let newAsset: Omit<Asset, 'id'>;
@@ -151,6 +159,10 @@ export const useAssetActions = ({
         setError('같은 종목의 보유자와 기존 잔고를 확인해 주세요. 이미 보유 중이면 추가매수를 이용해 주세요.');
         return { ok: false, reason: 'conflicting-holding' };
       }
+      if (isForeignStock(finalNewAsset.categoryId, finalNewAsset.exchange) && finalNewAsset.currency !== newAssetData.currency) {
+        setError('체결 통화와 종목 통화가 다릅니다.');
+        return { ok: false, reason: 'invalid-fill' };
+      }
       const nextAssets = [...snapshot.assets, finalNewAsset];
       const linked = linkTurtle?.(snapshot, finalNewAsset);
       if (linked && !linked.ok) return linked;
@@ -158,7 +170,7 @@ export const useAssetActions = ({
         id: crypto.randomUUID(), buyDate: finalNewAsset.purchaseDate, buyPrice: finalNewAsset.purchasePrice,
         buyQuantity: finalNewAsset.quantity, buyExchangeRate: finalNewAsset.purchaseExchangeRate ?? 1,
       });
-      commitPortfolioPatch({ assets: nextAssets, buyHistory: [...snapshot.buyHistory, buyRecord], turtlePositions: linked?.positions });
+      commitPortfolioPatch({ assets: nextAssets, taxBook: recordTrade(snapshot.taxBook, finalNewAsset, buyRecord, evidence), buyHistory: [...snapshot.buyHistory, buyRecord], turtlePositions: linked?.positions });
       setSuccessMessage(`${finalNewAsset.name} 자산이 추가되었습니다.`);
       return { ok: true, assetId: finalNewAsset.id, asset: finalNewAsset, nextAssets };
     } catch (e) {
@@ -267,6 +279,13 @@ export const useAssetActions = ({
       // A delayed edit must preserve a newly saved/armed strategy, and never copy it to another owner or ticker.
       const identityChanged = getAssetOwner(live) !== getAssetOwner(finalAsset) ||
         live.ticker !== finalAsset.ticker || live.exchange !== finalAsset.exchange || live.currency !== finalAsset.currency;
+      if ((finalAsset.taxAccount && (!validAccount(finalAsset.taxAccount) || finalAsset.taxAccount.owner !== finalAsset.owner)) ||
+          (live.taxAccount && (identityChanged || live.quantity !== finalAsset.quantity || live.categoryId !== finalAsset.categoryId ||
+            JSON.stringify(live.taxAccount) !== JSON.stringify(finalAsset.taxAccount))) ||
+          JSON.stringify(originalAsset.taxAccount) !== JSON.stringify(live.taxAccount)) {
+        setError('계좌가 연결된 잔고의 명의·종목·수량은 거래 증빙으로 정정해 주세요.');
+        return;
+      }
       finalAsset.holdingPolicy = identityChanged ? undefined : live.holdingPolicy;
       if (finalAsset.holdingPolicy && (live.purchasePrice !== finalAsset.purchasePrice ||
           live.purchaseDate !== finalAsset.purchaseDate || live.purchaseExchangeRate !== finalAsset.purchaseExchangeRate)) {
@@ -294,6 +313,7 @@ export const useAssetActions = ({
     sellDate: string,
     settlementCurrency?: Currency,
     legacyWatch = false,
+    evidence?: FillEvidence,
   ): Promise<SellResult> => {
     if (!isSignedIn) {
       setError('Google Drive 로그인 후 매도를 기록할 수 있습니다.');
@@ -308,6 +328,10 @@ export const useAssetActions = ({
       return { ok: false, reason: 'asset-not-found' };
     }
 
+    if (isForeignStock(asset.categoryId, asset.exchange) && (!validAccount(asset.taxAccount) || asset.taxAccount.owner !== asset.owner)) {
+      setError('종목 수정에서 실제 보유자와 증권사·계좌를 먼저 확인해 주세요.');
+      return { ok: false, reason: 'holding-unavailable' };
+    }
     if (hasUnresolvedOwners(asset) || activeTrades.current.has(assetId)) {
       setError('보유자별 수량을 먼저 확정하거나 진행 중인 거래가 끝난 후 기록해 주세요.');
       return { ok: false, reason: 'holding-unavailable' };
@@ -328,21 +352,23 @@ export const useAssetActions = ({
     try {
       activeTrades.current.add(assetId);
       const finalSettlementCurrency = settlementCurrency || asset.currency;
+      if (isForeignStock(asset.categoryId, asset.exchange) && asset.currency !== finalSettlementCurrency) {
+        setError('종목의 체결 통화가 다릅니다.');
+        return { ok: false, reason: 'invalid-fill' };
+      }
       let sellExchangeRate = 1;
 
       if (finalSettlementCurrency !== Currency.KRW) {
         sellExchangeRate = await fetchHistoricalExchangeRate(sellDate, finalSettlementCurrency, Currency.KRW);
         const maxRate = MAX_REASONABLE_EXCHANGE_RATES[finalSettlementCurrency];
-        if (maxRate && sellExchangeRate > maxRate) {
-          log.warn(`비정상적인 역사적 환율 감지: ${finalSettlementCurrency}/KRW = ${sellExchangeRate}. 현재 앱 환율로 대체합니다.`);
-          sellExchangeRate = (finalSettlementCurrency === Currency.USD ? exchangeRates.USD : exchangeRates.JPY) || sellExchangeRate;
-        }
+        if (maxRate && sellExchangeRate > maxRate) throw new Error('비정상 환율');
       }
 
       // 다음상태 계산은 공용 순수 helper에 위임(터틀 실행과 동일 로직 공유), 원자 커밋으로 저장
       const snapshot = getSnapshot();
       const live = snapshot.assets.find(a => a.id === assetId);
-      if (!live || hasUnresolvedOwners(live) || live.currency !== asset.currency || getAssetOwner(live) !== getAssetOwner(asset) || sellQuantity > live.quantity) {
+      if (!live || hasUnresolvedOwners(live) || live.ticker !== asset.ticker || live.exchange !== asset.exchange ||
+          live.categoryId !== asset.categoryId || JSON.stringify(live.taxAccount) !== JSON.stringify(asset.taxAccount) || live.currency !== asset.currency || getAssetOwner(live) !== getAssetOwner(asset) || sellQuantity > live.quantity) {
         setError('보유자 또는 매도 가능 수량이 변경됐습니다. 잔고를 확인해 주세요.');
         return { ok: false, reason: 'holding-changed' };
       }
@@ -356,6 +382,7 @@ export const useAssetActions = ({
         legacyWatch, snapshot.watchlist, snapshot.turtlePositions, () => crypto.randomUUID()) : undefined;
       commitPortfolioPatch({
         assets: mut.nextAssets, sellHistory: mut.nextSellHistory,
+        taxBook: recordTrade(snapshot.taxBook, live, mut.sellRecord, evidence),
         watchlist: holdingSale?.watchlist, turtlePositions: holdingSale?.turtlePositions,
       });
 
@@ -381,7 +408,7 @@ export const useAssetActions = ({
       setIsLoading(false);
       setSellingAsset(null);
     }
-  }, [isSignedIn, getSnapshot, commitPortfolioPatch, exchangeRates, setError, setSuccessMessage]);
+  }, [isSignedIn, getSnapshot, commitPortfolioPatch, setError, setSuccessMessage]);
 
   // 매도 기록 편집 — sellDate / sellPriceSettlement / sellQuantity 변경. KRW 값 재계산.
   // 날짜가 바뀌면 환율 재조회, 가격/수량만 바뀌면 기존 sellExchangeRate 재사용.
@@ -397,6 +424,12 @@ export const useAssetActions = ({
     }
 
     const record = getSnapshot().sellHistory.find(r => r.id === recordId);
+    if (record && (record.taxAccount || getSnapshot().taxBook.events.some(e => e.recordId === recordId) ||
+      getSnapshot().taxBook.comparisons?.some(c => c.rows.some(r => r.recordId === recordId)) ||
+      getSnapshot().taxBook.reports.some(r => r.comparedIds?.includes(recordId)))) {
+      setError('증빙 연결 매도는 세무 대조의 정정·취소 자료를 사용해 주세요.');
+      return;
+    }
     if (!record) {
       setError('해당 매도 기록을 찾을 수 없습니다.');
       setTimeout(() => setError(null), 3000);
@@ -424,15 +457,14 @@ export const useAssetActions = ({
 
       const settlementCurrency = record.settlementCurrency || record.originalCurrency || Currency.KRW;
 
-      let sellExchangeRate = record.sellExchangeRate || 1;
+      let sellExchangeRate = settlementCurrency === Currency.KRW ? 1 : record.sellExchangeRate;
       const dateChanged = newSellDate !== record.sellDate;
       if (dateChanged && settlementCurrency !== Currency.KRW) {
         sellExchangeRate = await fetchHistoricalExchangeRate(newSellDate, settlementCurrency, Currency.KRW);
-        const maxRate = MAX_REASONABLE_EXCHANGE_RATES[settlementCurrency];
-        if (maxRate && sellExchangeRate > maxRate) {
-          log.warn(`비정상적인 역사적 환율 감지: ${settlementCurrency}/KRW = ${sellExchangeRate}. 현재 앱 환율로 대체합니다.`);
-          sellExchangeRate = (settlementCurrency === Currency.USD ? exchangeRates.USD : exchangeRates.JPY) || sellExchangeRate;
-        }
+      }
+      const maxRate = MAX_REASONABLE_EXCHANGE_RATES[settlementCurrency];
+      if (!sellExchangeRate || !isPositive(sellExchangeRate) || (maxRate && sellExchangeRate > maxRate)) {
+        throw new Error('당시 매도 환율을 확인해 주세요.');
       }
 
       const originalCurrency = record.originalCurrency || settlementCurrency;
@@ -497,7 +529,7 @@ export const useAssetActions = ({
     } finally {
       setIsLoading(false);
     }
-  }, [isSignedIn, exchangeRates, getSnapshot, commitPortfolioPatch, setError, setSuccessMessage]);
+  }, [isSignedIn, getSnapshot, commitPortfolioPatch, setError, setSuccessMessage]);
 
   // 매도 기록 삭제 — sellHistory + asset.sellTransactions 양쪽에서 제거. 보유수량 복구는 하지 않음.
   const handleDeleteSellRecord = useCallback((recordId: string) => {
@@ -509,6 +541,12 @@ export const useAssetActions = ({
 
     const snapshot = getSnapshot();
     const record = snapshot.sellHistory.find(r => r.id === recordId);
+    if (record && (record.taxAccount || getSnapshot().taxBook.events.some(e => e.recordId === recordId) ||
+      getSnapshot().taxBook.comparisons?.some(c => c.rows.some(r => r.recordId === recordId)) ||
+      getSnapshot().taxBook.reports.some(r => r.comparedIds?.includes(recordId)))) {
+      setError('증빙 연결 매도는 세무 대조의 정정·취소 자료를 사용해 주세요.');
+      return;
+    }
     if (!record) {
       setError('해당 매도 기록을 찾을 수 없습니다.');
       setTimeout(() => setError(null), 3000);
@@ -535,6 +573,7 @@ export const useAssetActions = ({
     buyPrice: number,
     buyDate: string,
     linkTurtle?: LinkTurtleBuy,
+    evidence?: FillEvidence,
   ): Promise<BuyMoreResult> => {
     if (!isSignedIn) {
       setError('Google Drive 로그인 후 추가매수를 기록할 수 있습니다.');
@@ -549,6 +588,10 @@ export const useAssetActions = ({
       return { ok: false, reason: 'asset-not-found' };
     }
 
+    if (isForeignStock(asset.categoryId, asset.exchange) && (!validAccount(asset.taxAccount) || asset.taxAccount.owner !== asset.owner)) {
+      setError('종목 수정에서 실제 보유자와 증권사·계좌를 먼저 확인해 주세요.');
+      return { ok: false, reason: 'holding-unavailable' };
+    }
     if (hasUnresolvedOwners(asset) || activeTrades.current.has(assetId)) {
       setError('보유자별 수량을 먼저 확정하거나 진행 중인 거래가 끝난 후 기록해 주세요.');
       return { ok: false, reason: 'holding-unavailable' };
@@ -571,7 +614,8 @@ export const useAssetActions = ({
       // 다음상태 계산은 공용 순수 helper에 위임(가중평균 단가·환율·메모), 원자 커밋으로 저장
       const snapshot = getSnapshot();
       const live = snapshot.assets.find(a => a.id === assetId);
-      if (!live || hasUnresolvedOwners(live) || live.currency !== asset.currency || getAssetOwner(live) !== getAssetOwner(asset)) {
+      if (!live || hasUnresolvedOwners(live) || live.ticker !== asset.ticker || live.exchange !== asset.exchange ||
+          live.categoryId !== asset.categoryId || JSON.stringify(live.taxAccount) !== JSON.stringify(asset.taxAccount) || live.currency !== asset.currency || getAssetOwner(live) !== getAssetOwner(asset)) {
         setError('거래 대상 잔고가 변경됐습니다. 보유자를 다시 확인해 주세요.');
         return { ok: false, reason: 'holding-changed' };
       }
@@ -579,7 +623,7 @@ export const useAssetActions = ({
       const buyRecord = buildBuyRecord(live, { id: crypto.randomUUID(), buyExchangeRate, buyPrice, buyQuantity, buyDate });
       const linked = linkTurtle?.(snapshot, live);
       if (linked && !linked.ok) return linked;
-      commitPortfolioPatch({ assets: mut.nextAssets, buyHistory: [...snapshot.buyHistory, buyRecord], turtlePositions: linked?.positions });
+      commitPortfolioPatch({ assets: mut.nextAssets, taxBook: recordTrade(snapshot.taxBook, live, buyRecord, evidence), buyHistory: [...snapshot.buyHistory, buyRecord], turtlePositions: linked?.positions });
 
       setSuccessMessage(`${OWNER_LABELS[getAssetOwner(live)]} · ${live.customName?.trim() || live.name} ${formatOwnerQuantity(live, buyQuantity)} 추가매수가 기록되었습니다.`);
       return { ok: true, assetId, updatedAsset: mut.updatedAsset, nextAssets: mut.nextAssets };
@@ -607,14 +651,14 @@ export const useAssetActions = ({
         reader.onload = async (e) => {
             try {
                 const text = e.target?.result as string;
-                const lines = text.split('\n').filter(line => line.trim());
+                const lines = readTradeCsv(text);
                 
                 if (lines.length < 2) {
                     resolve({ successCount: 0, failedCount: 0, errors: [{ ticker: '파일 형식 오류', reason: '헤더와 데이터가 필요합니다.' }] });
                     return;
                 }
 
-                const headers = lines[0].split(',').map(h => h.trim().toLowerCase());
+                const headers = lines[0].map(h => h.trim().toLowerCase());
                 const tickerIdx = headers.findIndex(h => h === 'ticker' || h === '티커');
                 const exchangeIdx = headers.findIndex(h => h === 'exchange' || h === '거래소');
                 const quantityIdx = headers.findIndex(h => h === 'quantity' || h === '수량');
@@ -636,7 +680,8 @@ export const useAssetActions = ({
                 const errors: { ticker: string; reason: string }[] = [];
 
                 const newAssetForms = lines.slice(1).map(line => {
-                    const cols = line.split(',').map(c => c.trim());
+                    const cols = line.map(c => c.trim());
+                    if (cols.length !== headers.length) return { error: '열 수 또는 따옴표 확인 필요', ticker: cols[tickerIdx] };
                     const ticker = cols[tickerIdx];
                     const exchange = cols[exchangeIdx];
                     const quantityStr = cols[quantityIdx];
@@ -663,7 +708,10 @@ export const useAssetActions = ({
                         return { error: `유효하지 않은 통화: ${currencyStr}`, ticker };
                     }
                     if (!owner) return { error: '보유자는 원종 또는 유선으로 입력해 주세요.', ticker };
-                    if (!isPositive(Number(quantityStr)) || !isPositive(Number(priceStr))) {
+                    const quantity = csvNumber(quantityStr);
+                    const purchasePrice = csvNumber(priceStr, currencyStr);
+                    if (!validFillDate(dateStr)) return { error: '매수일 확인 필요', ticker };
+                    if (!isPositive(quantity) || !isPositive(purchasePrice)) {
                       return { error: '수량·단가는 0보다 큰 숫자여야 합니다.', ticker };
                     }
                     
@@ -672,8 +720,7 @@ export const useAssetActions = ({
                         owner,
                         ticker,
                         exchange,
-                        quantity: parseFloat(quantityStr),
-                        purchasePrice: parseFloat(priceStr),
+                        quantity, purchasePrice,
                         purchaseDate: dateStr,
                         category: categoryStr as AssetCategory,
                         categoryId: catId,
@@ -703,6 +750,7 @@ export const useAssetActions = ({
                         try {
                            let newAsset: Omit<Asset, 'id'>;
                               const d = await fetchAssetDataNew({ ticker: form.ticker, exchange: form.exchange, category: form.category, currency: form.currency });
+                              if (d.currency && d.currency !== form.currency) throw new Error('시세와 입력 통화 불일치');
                               const purchaseExchangeRate = await fetchHistoricalExchangeRate(form.purchaseDate, form.currency, Currency.KRW);
                               {
                                   const currentPrice = form.currency === Currency.KRW ? d.priceKRW : d.priceOriginal;

@@ -113,6 +113,7 @@
     "@dnd-kit/utilities": "^3.2.2",
     "@google/genai": "^1.29.1",
     "clsx": "^2.1.1",
+    "fflate": "0.8.2",
     "lightweight-charts": "^5.1.0",
     "lucide-react": "^0.555.0",
     "lz-string": "^1.5.0",

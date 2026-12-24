@@ -13,19 +13,13 @@ import { usePortfolio } from '../../contexts/PortfolioContext';
 import { CleanupCandidate, CleanupDecision, CleanupTag } from '../../types/cleanup';
 import {
   selectCleanupCandidates,
-  realizedForeignGainYTD,
-  plannedForeignGainKRW,
-  estimateForeignCapGainsTax,
   buildCleanupCommit,
 } from '../../utils/cleanupPlan';
 import { formatKRW } from '../portfolio-table/utils';
 import { isStrategyManaged, type OwnerId } from '../../types/owner';
-import { mergeSellRecords } from '../../utils/sellRecords';
-import { computeAssetMetrics } from '../../utils/portfolioMetrics';
-import { Currency } from '../../types';
 import Button from '../common/Button';
 import Badge from '../common/Badge';
-import { ChevronDown, ChevronUp } from 'lucide-react';
+import { TaxReview } from '../TaxReview';
 
 const TAG_META: Record<CleanupTag, { label: string; active: string; idle: string }> = {
   core:      { label: '코어 편입', active: 'bg-ok-soft text-ok border-ok', idle: 'text-ok border-ok/40 hover:bg-ok-soft' },
@@ -38,7 +32,7 @@ const pct = (n: number): string => `${n >= 0 ? '+' : ''}${n.toFixed(1)}%`;
 
 const CleanupView: React.FC = () => {
   const { data, derived, actions } = usePortfolio();
-  const { assets, watchlist, actionQueue, sellHistory, exchangeRates } = data;
+  const { assets, watchlist, actionQueue } = data;
 
   const assetById = useMemo(() => {
     const m = new Map(assets.map(a => [a.id, a]));
@@ -47,7 +41,6 @@ const CleanupView: React.FC = () => {
 
   const [decisions, setDecisions] = useState<Record<string, CleanupDecision>>({});
   const [showExcluded, setShowExcluded] = useState(false);
-  const [taxOpen, setTaxOpen] = useState(false);
 
   // 후보 선정 — showExcluded면 제외 자산도 포함(다시 해제 가능하도록).
   // 유선(owner='YUSEON') 계정 자산은 excludedFromCleanup과 동일하게 기본 제외(전략 대상 아님).
@@ -107,30 +100,6 @@ const CleanupView: React.FC = () => {
     [decisions, assets, watchlist, actionQueue],
   );
 
-  // 매도 이력 — 전량 매도분(sellHistory) + 부분 매도로 자산이 남아 있는 인라인 건까지 병합.
-  // (예전에는 여기서만 병합을 빠뜨려 부분 매도 종목의 실현손익이 세금 추정에서 통째로 빠졌다.)
-  const mergedSellRecords = useMemo(() => mergeSellRecords(sellHistory, assets), [sellHistory, assets]);
-
-  // 세금용 평가손익 맵 — **항상 원화(환율 포함) 기준**. 후보의 profitLossKRW는 사용자의 수익률 기준을
-  // 따라가므로(달러 기준이면 환차손익이 빠짐) 양도세 추정에는 쓸 수 없다. 외화 자산만 담는다.
-  const taxPLKRWById = useMemo(() => {
-    const m = new Map<string, number>();
-    for (const a of assets) {
-      if (a.currency === Currency.KRW) continue;
-      m.set(a.id, computeAssetMetrics(a, exchangeRates, 0, { plBasis: 'krw' }).metrics.profitLossKRW);
-    }
-    return m;
-  }, [assets, exchangeRates]);
-
-  const taxYear = useMemo(() => new Date().getFullYear(), []);
-  const taxEstimate = useMemo(() => {
-    const realized = realizedForeignGainYTD(mergedSellRecords, assets, exchangeRates, taxYear);
-    const plannedIds = new Set(candidates.filter(c => effTag(c.assetId) === 'liquidate').map(c => c.assetId));
-    const planned = plannedForeignGainKRW(candidates, plannedIds, taxPLKRWById);
-    return estimateForeignCapGainsTax({ realizedForeignGainKRW: realized, plannedForeignGainKRW: planned, year: taxYear });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mergedSellRecords, assets, exchangeRates, taxYear, candidates, decisions, taxPLKRWById]);
-
   const handleSave = () => {
     if (pendingChanges.length === 0) return;
     actions.saveCleanupDecisions(decisions);
@@ -157,35 +126,7 @@ const CleanupView: React.FC = () => {
         정리 후 <span className="text-gray-200">55일 신고가 돌파 시 재진입 감시 대상</span>으로 등록됩니다(등록 연결은 다음 단계).
       </div>
 
-      {/* 세금 참고 패널 */}
-      <div className="mb-4 rounded-md border border-gray-700 bg-gray-800/60">
-        <button onClick={() => setTaxOpen(o => !o)} aria-expanded={taxOpen} className="w-full flex items-center justify-between px-3 py-2.5 text-left">
-          <span className="text-xs sm:text-sm font-medium text-gray-200">
-            해외주식 양도세 통산 <span className="text-xs text-warning border border-warning/40 rounded px-1 py-0.5 ml-1">추정 · 세무조언 아님</span>
-          </span>
-          {taxOpen
-            ? <ChevronUp className="h-4 w-4 text-gray-500" aria-hidden="true" />
-            : <ChevronDown className="h-4 w-4 text-gray-500" aria-hidden="true" />}
-        </button>
-        {taxOpen && (
-          <div className="px-3 pb-3 text-xs text-gray-300 space-y-1.5">
-            <div className="flex justify-between"><span className="text-gray-400">{taxYear}년 실현 해외손익</span><span>{formatKRW(taxEstimate.realizedForeignGainKRW)}</span></div>
-            <div className="flex justify-between"><span className="text-gray-400">청산 예정 해외 미실현손익</span><span>{formatKRW(taxEstimate.plannedForeignGainKRW)}</span></div>
-            <div className="flex justify-between"><span className="text-gray-400">합산 − 기본공제({formatKRW(taxEstimate.basicDeductionKRW)})</span><span>과세표준 {formatKRW(taxEstimate.taxableKRW)}</span></div>
-            <div className="flex justify-between font-medium"><span className="text-gray-200">추정 세금 (×{Math.round(taxEstimate.rate * 100)}%)</span><span className="text-warning">{formatKRW(taxEstimate.estimatedTaxKRW)}</span></div>
-            {taxEstimate.offsetSavingsKRW > 0 && (
-              <div className="flex justify-between text-ok"><span>손실 통산 절감(추정)</span><span>−{formatKRW(taxEstimate.offsetSavingsKRW)}</span></div>
-            )}
-            <p className="text-xs text-gray-500 pt-1">
-              이 금액은 설정과 관계없이 항상 원화(환율 포함) 기준입니다. 해외주식 양도세가 매수일·매도일 환율로 원화 환산해 매겨지기 때문이며,
-              그래서 종목 표에 보이는 수익률과 다를 수 있습니다.
-            </p>
-            <p className="text-xs text-gray-500">
-              해외 판정은 통화(≠KRW) 기준 추정입니다. 실제 세액은 취득가·환율·보유기간·인별 상황에 따라 다르며, 확정 판단은 세무 전문가와 상의하세요.
-            </p>
-          </div>
-        )}
-      </div>
+      <TaxReview planned={candidates.filter(c => effTag(c.assetId) === 'liquidate').map(c => c.assetId)} />
 
       {/* 컨트롤 바 */}
       <div className="flex flex-wrap items-center justify-between gap-2 mb-3">

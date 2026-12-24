@@ -16,6 +16,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { usePortfolio } from '../../contexts/PortfolioContext';
 import { ActionItem, ActionKind } from '../../types/actionQueue';
+import { StockTaxFields } from '../StockTaxFields';
+import { readTaxFields } from '../../utils/stockLedger';
 import { TurtleFill } from '../../utils/turtleExecution';
 import { getCategoryName } from '../../types/category';
 import Modal from '../common/Modal';
@@ -139,17 +141,19 @@ const TurtleExecuteModal: React.FC<Props> = ({ executeTurtleAction }) => {
 
   if (!action || !resolution) return null;
 
+  const holding = assets.find(a => a.id === turtlePositions.find(p => p.id === action.positionId)?.assetId);
+  const target = action.kind === 'TURTLE_ENTRY' ? watchlist.find(w => w.ticker === action.ticker) : holding;
   const priceNum = parseFloat(fillPrice);
   const qtyNum = parseFloat(quantity);
   const inputValid = !!fillDate && priceNum > 0 && qtyNum > 0;
   const canSubmit = inputValid && !resolution.blocked && !isSubmitting;
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!canSubmit) return; // 중복 클릭·미충족·차단 방지
     setIsSubmitting(true);
     setError(null);
-    const res = await executeTurtleAction(action, { fillDate, fillPrice: priceNum, quantity: qtyNum });
+    const res = await executeTurtleAction(action, { ...readTaxFields(new FormData(e.currentTarget)), fillDate, fillPrice: priceNum, quantity: qtyNum });
     if (res.ok) {
       onClose(); // 성공 → 닫기 (executeTurtleAction 내부에서 단일 commit 완료)
     } else {
@@ -258,6 +262,8 @@ const TurtleExecuteModal: React.FC<Props> = ({ executeTurtleAction }) => {
             </div>
           )}
 
+          {target && <StockTaxFields exchange={target.exchange} key={action.id} mode={action.kind === 'TURTLE_ENTRY' ? 'new' : 'fill'}
+            owner={target.owner} bound={holding?.taxAccount} categoryId={target.categoryId} />}
         </form>
     </Modal>
   );

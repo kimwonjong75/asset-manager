@@ -29,6 +29,7 @@ export interface HoldingSaleTransition extends HoldingSaleOutcome {
 }
 
 export interface RecordTurtleSellInput {
+  evidence?: import('./stockTax').FillEvidence;
   assetId: string;
   sellQuantity: number;
   /** 결제 통화 기준 단가(confirmSell과 동일 인자) */
@@ -55,6 +56,8 @@ export type RecordTurtleSellOutcome =
 export type RecordTurtleBuyInput =
   | {
       mode: 'reentry';
+      taxAccount?: import('./stockTax').TaxAccount;
+      evidence?: import('./stockTax').FillEvidence;
       watchItemId: string;
       ticker: string;
       exchange: string;
@@ -71,6 +74,7 @@ export type RecordTurtleBuyInput =
     }
   | {
       mode: 'pyramid';
+      evidence?: import('./stockTax').FillEvidence;
       assetId: string;
       positionId: string;
       fillDate: string;

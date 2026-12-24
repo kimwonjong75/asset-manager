@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import LedgerNotice from './components/LedgerNotice';
 import Header from './components/Header';
 import EditAssetModal from './components/EditAssetModal';
 import SellAssetModal from './components/SellAssetModal';
@@ -243,6 +244,8 @@ const AppContent: React.FC = () => {
               <p className="text-gray-400 text-sm">로그인 확인 중...</p>
             </div>
           </main>
+        ) : status.isSignedIn && !status.needsReAuth && status.ledger.storageNotice ? (
+          <LedgerNotice key={status.ledger.storageNotice.kind} notice={status.ledger.storageNotice} controls={status.ledger} />
         ) : status.isSignedIn ? (
           <>
             {/* 세션 만료 재로그인 배너 */}
@@ -400,12 +403,14 @@ const AppContent: React.FC = () => {
                     {showAccountMenu && (
                       <ActionMenu
                         anchorRef={accountMenuRef}
+                        width="md"
                         header={status.userEmail ?? undefined}
                         items={[
                           { label: '즉시 저장 (Drive)', onClick: actions.saveToDrive },
                           { label: '일괄 등록 (CSV)', onClick: actions.openBulkUpload },
                           { label: '가져오기 (JSON)', onClick: actions.importJsonPrompt },
-                          { label: '내보내기 (JSON)', onClick: () => actions.exportJson() },
+                          { label: derived.isExporting ? 'Drive 저장 확인 중…' : 'Drive 저장 확인본 내보내기', onClick: actions.exportConfirmed, disabled: derived.isExporting },
+                          { label: '내보내기 (JSON) · 미저장 편집 포함 가능', onClick: () => actions.exportJson() },
                           { label: `CSV로 내보내기 (${csvExportScope(data.assets)})`, onClick: actions.exportCsv },
                           { label: '로그아웃', onClick: actions.signOut, colorClass: 'text-danger' },
                         ]}

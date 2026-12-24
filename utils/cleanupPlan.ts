@@ -10,6 +10,7 @@ import { Asset, Currency, ExchangeRates, SellRecord, WatchlistItem, normalizeExc
 import { EnrichedAsset } from '../types/ui';
 import { getAssetBucket } from '../types/bucket';
 import { ActionItem, isActiveAction } from '../types/actionQueue';
+import { annualTax, decimal } from './stockAmounts';
 import { computeSoldRecordPL } from './portfolioMetrics';
 import {
   CleanupCandidate,
@@ -242,6 +243,7 @@ export function isForeignSettlement(currency: Currency | undefined): boolean {
 }
 
 /**
+ * @deprecated 구 투자성과 재현용이다. 세무 계산은 reviewStockTax가 담당한다.
  * 특정 연도 실현 해외손익 합 (KRW). year는 주입(순수). sellDate 앞 4자리로 연도 매칭.
  * 해외 판정은 settlementCurrency(없으면 originalCurrency) ≠ KRW.
  *
@@ -308,10 +310,10 @@ export function estimateForeignCapGainsTax(input: {
   const planned = input.plannedForeignGainKRW;
   const net = realized + planned;
 
-  const taxableKRW = Math.max(0, net - basicDeductionKRW);
-  const estimatedTaxKRW = taxableKRW * rate;
-
-  const taxWithoutPlanned = Math.max(0, realized - basicDeductionKRW) * rate;
+  const policy = { year: input.year, condition: 'ordinary' as const, rounding: 'floor' as const,
+    annualDeductionKRW: basicDeductionKRW, ratePct: Number((rate * 100).toFixed(8)) };
+  const { taxableKRW, taxKRW: estimatedTaxKRW } = annualTax(policy, input.year, Math.round(realized), [decimal(planned)]);
+  const taxWithoutPlanned = annualTax(policy, input.year, Math.round(realized)).taxKRW;
   const offsetSavingsKRW = Math.max(0, taxWithoutPlanned - estimatedTaxKRW);
 
   return {

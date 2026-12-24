@@ -35,11 +35,12 @@ export function useOwnerTrade(source: Asset, side: 'buy' | 'sell') {
 
 export function useRecordOwnerBuy(target: OwnerTradeTarget) {
   const { actions } = usePortfolio();
-  return async (date: string, price: number, quantity: number): Promise<BuyMoreResult> => {
-    if (target.position) return actions.confirmBuyMore(target.position.id, date, price, quantity);
+  return async (date: string, price: number, quantity: number,
+    taxAccount?: import('../types/stockTax').TaxAccount, evidence?: import('../types/stockTax').FillEvidence): Promise<BuyMoreResult> => {
+    if (target.position) return actions.confirmBuyMore(target.position.id, date, price, quantity, evidence);
     const { ticker, exchange, name, currency, categoryId } = target.source;
     const result = await actions.addAsset({
-      ticker, exchange, name, currency, categoryId, owner: target.owner,
+      ticker, exchange, name, currency, categoryId, owner: target.owner, taxAccount, evidence,
       purchaseDate: date, purchasePrice: price, quantity,
     }, target.source.id);
     if (!result.ok) return result;

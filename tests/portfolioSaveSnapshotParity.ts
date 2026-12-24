@@ -57,7 +57,7 @@ const BASE: PortfolioSaveSnapshot = {
   assets: A1,
   portfolioHistory: [],
   sellHistory: [],
-  buyHistory: [],
+  buyHistory: [], taxBook: { schema: 1, events: [], reports: [], balances: [], policies: [] },
   watchlist: [],
   exchangeRates: { USD: 1450, JPY: 9.5 },
   allocationTargets: { weights: {} },
@@ -102,7 +102,7 @@ check('명시적 undefined 는 base 유지',
 // 키 집합 동일성 — 도메인이 추가되면 이 테스트가 먼저 깨져 반영을 강제한다
 check('스냅샷 키 = PORTFOLIO_SAVE_DOMAINS',
   Object.keys(mergeSaveSnapshot(BASE, {})).sort(), [...PORTFOLIO_SAVE_DOMAINS].sort());
-check('도메인 14개', PORTFOLIO_SAVE_DOMAINS.length, 14);
+check('도메인 15개', PORTFOLIO_SAVE_DOMAINS.length, 15);
 
 // 수익률 기준(valuationSettings) 도메인 — 병합 규약이 다른 도메인과 동일해야 한다.
 // 이 도메인이 patch 에서 빠졌을 때 base 값이 살아남지 않으면, 설정을 바꾼 직후 다른 도메인을

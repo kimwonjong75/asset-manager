@@ -1,7 +1,7 @@
 // Google Drive API 서비스
 // Authorization Code Flow + Backend JWT를 사용한 OAuth 인증 및 Drive API 연동
 
-import LZString from 'lz-string';
+import { decodePortfolio, encodePortfolio } from '../utils/portfolioCodec';
 
 export interface GoogleUser {
   email: string;
@@ -9,24 +9,11 @@ export interface GoogleUser {
   picture?: string;
 }
 
-export interface DriveFile {
-  id: string;
-  name: string;
-  mimeType: string;
-  createdTime: string;
-  modifiedTime: string;
-}
-
-/**
- * portfolio.json 저장 시 다른 기기/탭이 원격 파일을 먼저 수정한 것이 감지되면 던진다.
- * 업로드는 수행하지 않는다(마지막-쓰기-우선으로 인한 데이터 유실 방지 안전망).
- */
-export class DriveConflictError extends Error {
-  constructor(message: string = 'Drive file was modified elsewhere since last load/save') {
-    super(message);
-    this.name = 'DriveConflictError';
-  }
-}
+import type { BackupResult } from '../types/backup';
+import { sha256 } from '../utils/ledgerCodec';
+import { DriveLedger } from './driveLedger';
+import type { ConfirmedLedger, DriveEntry, DriveStamp } from '../types/driveLedger';
+import { bodyProperties, COPY_PREFIX, MANUAL_PREFIX, ensure, generationName, OccupiedId, LEDGER_PREFIX, LEGACY_NAME, receiptName, validId } from '../utils/driveLedger';
 
 import { CLOUD_RUN_BASE_URL } from '../constants/api';
 import { createLogger } from '../utils/logger';
@@ -45,16 +32,10 @@ class GoogleDriveService {
   private refreshTimer: ReturnType<typeof setTimeout> | null = null;
   private refreshPromise: Promise<void> | null = null;
   private onAuthStateChange: ((signedIn: boolean) => void) | null = null;
-  // portfolio.json 의 마지막으로 알려진 modifiedTime (stale-write 가드용).
-  // loadFile('portfolio.json') 성공 시 세팅, saveFile('portfolio.json') 성공 시 갱신.
-  private knownModifiedTime: string | null = null;
-
-  // UI 레이어에서 인증 상태 변경 콜백 등록
   setAuthStateChangeCallback(callback: (signedIn: boolean) => void): void {
     this.onAuthStateChange = callback;
   }
 
-  // Google Identity Services 초기화
   async initialize(clientId: string): Promise<void> {
     if (this.isInitialized) return;
 
@@ -322,230 +303,169 @@ class GoogleDriveService {
     return this.user;
   }
 
-  // 파일 목록 가져오기 (기본: portfolio.json)
-  async listFiles(fileName: string = 'portfolio.json'): Promise<DriveFile[]> {
-    if (!this.accessToken) {
-      throw new Error('Not authenticated');
-    }
-
-    let query = `name = '${fileName}' and trashed = false`;
-    if (this.folderId) {
-      query += ` and '${this.folderId}' in parents`;
-    }
-
-    const searchParams = new URLSearchParams({
-      q: query,
-      spaces: 'drive',
-      fields: 'files(id,name,modifiedTime),nextPageToken',
-      pageSize: '10',
-      supportsAllDrives: 'true',
-      includeItemsFromAllDrives: 'true',
-    });
-
-    const response = await this.authenticatedFetch(
-      `https://www.googleapis.com/drive/v3/files?${searchParams.toString()}`
-    );
-
-    if (!response.ok) {
-      const errorText = await response.text().catch(() => 'Unknown error');
-      log.error('Drive list files error', response.status, errorText);
-      throw new Error(`Failed to list files (${response.status})`);
-    }
-
-    const data = await response.json();
-    return data.files || [];
-  }
-
-  // 패턴으로 파일 목록 가져오기 (예: history_*.json)
-  async listFilesByPattern(pattern: string): Promise<DriveFile[]> {
-    if (!this.accessToken) {
-      throw new Error('Not authenticated');
-    }
-
-    let query = `name contains '${pattern}' and trashed = false`;
-    if (this.folderId) {
-      query += ` and '${this.folderId}' in parents`;
-    }
-
-    const searchParams = new URLSearchParams({
-      q: query,
-      spaces: 'drive',
-      fields: 'files(id,name,createdTime),nextPageToken',
-      pageSize: '100',
-      supportsAllDrives: 'true',
-      includeItemsFromAllDrives: 'true',
-    });
-
-    const response = await this.authenticatedFetch(
-      `https://www.googleapis.com/drive/v3/files?${searchParams.toString()}`
-    );
-
-    if (!response.ok) {
-      return [];
-    }
-
-    const data = await response.json();
-    return data.files || [];
-  }
-
-  // 파일 저장 (생성 또는 업데이트) - LZ-String 압축 적용
-  async saveFile(content: string, fileName: string = 'portfolio.json'): Promise<void> {
-    if (!this.accessToken) {
-      throw new Error('Not authenticated');
-    }
-    const isPortfolio = fileName === 'portfolio.json';
-
-    const t0 = (typeof performance !== 'undefined' ? performance.now() : Date.now());
-
-    // 기존 파일 확인
-    const files = await this.listFiles(fileName);
-    const existingFile = files.find(f => f.name === fileName);
-
-    // ── Stale-write 가드 (portfolio.json 전용, 백업 파일은 면제) ──────────────
-    // 마지막으로 알려진 modifiedTime과 현재 원격 파일의 modifiedTime이 다르면
-    // 다른 기기/탭이 먼저 수정한 것이므로 업로드하지 않고 DriveConflictError를 던진다.
-    // 최초 생성(기존 파일 없음) 또는 knownModifiedTime 미설정 시에는 검사를 건너뛴다.
-    // NOTE: 이것은 완전한 CAS가 아니라 경고-차단 안전망이다. 위 listFiles 조회 시점과
-    //       아래 실제 업로드 사이에 TOCTOU 창이 남는다(그 사이 다른 쓰기가 커밋될 수 있음).
-    if (isPortfolio && existingFile && this.knownModifiedTime !== null) {
-      if (existingFile.modifiedTime && existingFile.modifiedTime !== this.knownModifiedTime) {
-        log.warn('save portfolio.json blocked: remote modifiedTime changed', {
-          known: this.knownModifiedTime, remote: existingFile.modifiedTime,
-        });
-        throw new DriveConflictError();
+  private async files(condition: string): Promise<DriveEntry[]> {
+    ensure(validId(this.folderId));
+    const result: DriveEntry[] = [];
+    let page = '';
+    const seen = new Set<string>();
+    do {
+      ensure(!seen.has(page));
+      seen.add(page);
+      const params = new URLSearchParams({
+        q: `(${condition}) and '${this.folderId}' in parents`, spaces: 'drive', pageSize:'1000',
+        fields:'files(id,name,version,modifiedTime,createdTime,trashed,parents,appProperties,sha256Checksum,headRevisionId),nextPageToken,incompleteSearch',
+        supportsAllDrives:'true', includeItemsFromAllDrives:'true',
+      });
+      if (page) params.set('pageToken',page);
+      const response = await this.authenticatedFetch('https://www.googleapis.com/drive/v3/files?' + params, {cache:'no-store'});
+      if (!response.ok) throw Error('Drive list failed');
+      const data = await response.json();
+      if (!Array.isArray(data.files) || data.incompleteSearch) throw Error('Incomplete Drive list');
+      for (const f of data.files as DriveEntry[]) {
+        ensure(f.parents?.includes(this.folderId) && validId(f.id));
+        result.push(f);
       }
-    }
+      page = data.nextPageToken ?? '';
+    } while (page);
+    return result;
+  }
 
-    // LZ-String UTF16 압축 적용
-    const compressed = LZString.compressToUTF16(content);
-    const fileContent = new Blob([compressed], { type: 'application/json' });
-    const baseMetadata = {
-      name: fileName,
-      mimeType: 'application/json',
+  private async readRaw(id: string): Promise<ArrayBuffer> {
+    ensure(validId(id));
+    const response = await this.authenticatedFetch(
+      `https://www.googleapis.com/drive/v3/files/${id}?alt=media&supportsAllDrives=true`, {cache:'no-store'});
+    if (!response.ok) throw Error('Drive read failed');
+    return response.arrayBuffer();
+  }
+
+  private async readContent(id: string) {
+    return decodePortfolio(new TextDecoder().decode(await this.readRaw(id)));
+  }
+
+  private async createContent(content: string, name: string, id?: string, appProperties?: Record<string,string>) {
+    ensure(validId(this.folderId) && (name.startsWith(COPY_PREFIX) || name.startsWith(MANUAL_PREFIX) || (name.startsWith(LEDGER_PREFIX) && validId(id))));
+    const metadata = { id, name, parents:[this.folderId], mimeType:'application/json', appProperties };
+    const boundary = 'am_' + crypto.randomUUID();
+    const type = 'multipart/related; boundary=' + boundary;
+    const body = new Blob([
+      '--' + boundary + '\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n',
+      JSON.stringify(metadata),
+      '\r\n--' + boundary + '\r\nContent-Type: application/octet-stream\r\n\r\n',
+      content, '\r\n--' + boundary + '--\r\n',
+    ], {type});
+    const response = await this.authenticatedFetch(
+      'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&supportsAllDrives=true&fields=id,version,modifiedTime,sha256Checksum,headRevisionId',
+      {method:'POST',headers:{'Content-Type':type},body});
+    if (response.status === 409) throw new OccupiedId();
+    if (!response.ok) throw Error('Drive creation failed');
+    const saved = await response.json();
+    ensure(validId(saved?.id) && (!id || saved.id === id));
+    return saved as DriveStamp;
+  }
+
+  createLedger(): DriveLedger {
+    ensure(validId(this.folderId));
+    const key = 'am-v2-high-water-' + this.folderId;
+    return new DriveLedger({
+      list: () => this.files(`name = '${LEGACY_NAME}' or name contains '${LEDGER_PREFIX}'`),
+      folder:this.folderId,
+      intent: operation => {
+        try { return JSON.parse(localStorage.getItem(key+'-intent-'+operation) ?? 'null') ?? undefined; }
+        catch { return undefined; }
+      },
+      remember: (operation,intent) => {
+        const slot = key+'-intent-'+operation;
+        try {
+          if (intent) localStorage.setItem(slot, JSON.stringify(intent));
+          else localStorage.removeItem(slot);
+        } catch { /* Without a local intent, a new session cannot finish an interrupted upload. */ }
+      },
+      readRaw: id => this.readRaw(id),
+      ids: async count => {
+        const response = await this.authenticatedFetch(
+          'https://www.googleapis.com/drive/v3/files/generateIds?space=drive&type=files&count=' + count, {cache:'no-store'});
+        if (!response.ok) throw Error('Cannot reserve Drive IDs');
+        const data = await response.json();
+        ensure(Array.isArray(data.ids) && data.ids.length === count && data.ids.every(validId));
+        return data.ids as string[];
+      },
+      create: ({commit:c,encoded,digest}) => this.createContent(encoded,generationName(c.generation),c.id,bodyProperties(c,digest)),
+      confirm: (c,link) => this.createContent(JSON.stringify(link),receiptName(c.generation),c.receipt,link),
+      watermark: () => {
+        try {
+          const raw = localStorage.getItem(key);
+          if (raw) return JSON.parse(raw);
+        } catch { /* Drive chain remains authoritative with storage disabled. */ }
+      },
+      mark: (generation,id,pair) => {
+        try {
+          const last = JSON.parse(localStorage.getItem(key) ?? 'null');
+          if (!last || last.generation < generation || (last.id === id && !last.pair)) localStorage.setItem(key,JSON.stringify({generation,id,pair}));
+        } catch { /* Optional cross-tab hint. */ }
+      },
+    });
+  }
+
+  async createBackup(date: string, copy: ConfirmedLedger, manual: boolean): Promise<BackupResult> {
+    ensure(/^\d{4}-\d{2}-\d{2}$/.test(date));
+    const name = (manual ? MANUAL_PREFIX : COPY_PREFIX) + date + '-' + crypto.randomUUID() + '.json';
+    const pending = name + '.pending';
+    const body = encodePortfolio(copy.content);
+    const properties = {
+      generation:String(copy.generation), ledger:copy.ledgerId,
+      sourceHash:copy.bodySHA256, jsonHash:await sha256(copy.content),
     };
-
-    let response: Response;
-    if (existingFile) {
-      // 파일 업데이트 (fields=id,modifiedTime → 응답에서 갱신된 modifiedTime 회수)
-      const form = new FormData();
-      form.append('metadata', new Blob([JSON.stringify(baseMetadata)], { type: 'application/json' }));
-      form.append('file', fileContent);
-
-      response = await this.authenticatedFetch(
-        `https://www.googleapis.com/upload/drive/v3/files/${existingFile.id}?uploadType=multipart&supportsAllDrives=true&fields=id,modifiedTime`,
-        { method: 'PATCH', body: form }
-      );
-
-      if (!response.ok) {
-        throw new Error('Failed to update file');
-      }
-    } else {
-      // 새 파일 생성
-      const metadata: { name: string; mimeType: string; parents?: string[] } = { ...baseMetadata };
-      if (this.folderId) {
-        metadata.parents = [this.folderId];
-      }
-      const form = new FormData();
-      form.append('metadata', new Blob([JSON.stringify(metadata)], { type: 'application/json' }));
-      form.append('file', fileContent);
-
-      response = await this.authenticatedFetch(
-        'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&supportsAllDrives=true&fields=id,modifiedTime',
-        { method: 'POST', body: form }
-      );
-
-      if (!response.ok) {
-        throw new Error('Failed to create file');
-      }
-    }
-
-    // 저장 성공 → portfolio.json 이면 known modifiedTime 갱신 (다음 stale 검사 기준)
-    if (isPortfolio) {
-      try {
-        const result = await response.json();
-        if (result && typeof result.modifiedTime === 'string') {
-          this.knownModifiedTime = result.modifiedTime;
-        }
-      } catch {
-        // 응답 본문 파싱 실패 시 기존 known 값 유지 (다음 load에서 재동기화됨)
-      }
-    }
-
-    // 관찰성 로그: 압축 전/후 크기(MB, 문자수 기준) + 압축·업로드 소요(ms)
-    const t1 = (typeof performance !== 'undefined' ? performance.now() : Date.now());
-    const rawMB = (content.length / 1024 / 1024).toFixed(2);
-    const compMB = (compressed.length / 1024 / 1024).toFixed(2);
-    log.info(`save ${fileName}: raw ${rawMB}MB → compressed ${compMB}MB, ${Math.round(t1 - t0)}ms`);
+    const digest = await sha256(body);
+    await copy.recheck();
+    copy.assertLocal();
+    const uploaded = await this.createContent(body,pending,undefined,properties);
+    const id = uploaded.id;
+    const inspect = async (expected: string) => {
+      const rows = await this.files(`name = '${expected}' and trashed = false`);
+      const row = rows.find(f=>f.id===id);
+      ensure(row && !row.trashed && row.name===expected && row.createdTime &&
+        Number.isFinite(Date.parse(row.createdTime)) && (!row.sha256Checksum || row.sha256Checksum===digest) &&
+        (!uploaded.headRevisionId || row.headRevisionId===uploaded.headRevisionId) &&
+        Object.entries(properties).every(([k,v])=>row.appProperties?.[k]===v),
+        '백업 위치·저장 번호·해시 검증에 실패했습니다. 백업 목록과 연결을 확인하세요.');
+      return row;
+    };
+    const staged = await inspect(pending);
+    const bytes = await this.readRaw(id);
+    ensure(await sha256(bytes)===digest && decodePortfolio(new TextDecoder().decode(bytes))===copy.content,
+      '백업의 재조회 내용이 달라 완료하지 않았습니다. 이전 백업을 유지하고 다시 확인하세요.');
+    await copy.recheck();
+    copy.assertLocal();
+    // Only publish this request's verified new object. Never replace an existing backup.
+    const published = await this.authenticatedFetch(
+      `https://www.googleapis.com/drive/v3/files/${id}?supportsAllDrives=true&fields=id`,
+      {method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({name})});
+    if (!published.ok || (await published.json()).id !== id) throw Error('Backup publication failed');
+    const done = await inspect(name);
+    ensure(staged.headRevisionId===done.headRevisionId && staged.createdTime===done.createdTime &&
+      done.createdTime && await this.readContent(id)===copy.content,'백업 확인을 마치지 못했습니다. 이전 백업과 새 사본을 대조하세요.');
+    return {fileId:id,at:new Date(done.createdTime).toISOString(),generation:copy.generation,manual};
   }
-
-  // 파일 불러오기 - LZ-String 압축 해제 및 레거시 호환
-  async loadFile(fileName: string = 'portfolio.json'): Promise<string | null> {
-    if (!this.accessToken) {
-      throw new Error('Not authenticated');
-    }
-
-    const files = await this.listFiles(fileName);
-    const file = files.find(f => f.name === fileName);
-
-    if (!file) {
-      return null;
-    }
-
-    // portfolio.json 을 로드했으면 stale-write 가드 기준을 최신으로 재동기화.
-    if (fileName === 'portfolio.json') {
-      this.knownModifiedTime = file.modifiedTime ?? null;
-    }
-
-    const response = await this.authenticatedFetch(
-      `https://www.googleapis.com/drive/v3/files/${file.id}?alt=media&supportsAllDrives=true`
-    );
-
-    if (!response.ok) {
-      const errorText = await response.text().catch(() => 'Unknown error');
-      log.error('Drive load file error', response.status, errorText);
-      throw new Error(`Failed to load file (${response.status})`);
-    }
-
-    const rawContent = await response.text();
-
-    // LZ-String 압축 해제 시도 (레거시 호환: 압축 안 된 파일도 지원)
-    try {
-      const decompressed = LZString.decompressFromUTF16(rawContent);
-      if (decompressed && decompressed.startsWith('{')) {
-        return decompressed;
-      }
-    } catch {
-      // 압축 해제 실패 시 원본 반환
-    }
-
-    // 압축되지 않은 레거시 데이터 그대로 반환
-    return rawContent;
+  async listBackups() {
+    const rows = await this.files(`(name contains '${COPY_PREFIX}' or name contains '${MANUAL_PREFIX}') and trashed = false`);
+    return rows.filter(f => {
+      const prefix = f.name.startsWith(MANUAL_PREFIX) ? MANUAL_PREFIX : COPY_PREFIX;
+      return !f.trashed && f.name.startsWith(prefix) && /^\d{4}-\d{2}-\d{2}-[\da-f-]{36}\.json$/i.test(f.name.slice(prefix.length));
+    });
   }
-  // 파일 ID로 직접 삭제
-  async deleteFileById(fileId: string): Promise<void> {
-    if (!this.accessToken) throw new Error('Not authenticated');
-    const response = await this.authenticatedFetch(
-      `https://www.googleapis.com/drive/v3/files/${fileId}?supportsAllDrives=true`,
-      { method: 'DELETE' }
-    );
-    if (!response.ok && response.status !== 404) {
-      throw new Error(`Failed to delete file (${response.status})`);
-    }
+  async readBackup(id: string) {
+    const row = (await this.listBackups()).find(f=>f.id===id);
+    ensure(row);
+    const content = await this.readContent(id);
+    const hash = row.appProperties?.jsonHash;
+    if (hash || row.name.startsWith(MANUAL_PREFIX)) ensure(hash && hash===await sha256(content));
+    return content;
   }
-
-  // 파일 ID로 직접 로드 (백업 복원용)
-  async loadFileById(fileId: string): Promise<string | null> {
-    if (!this.accessToken) throw new Error('Not authenticated');
+  async deleteBackup(id: string) {
+    ensure((await this.listBackups()).some(f => f.id === id));
     const response = await this.authenticatedFetch(
-      `https://www.googleapis.com/drive/v3/files/${fileId}?alt=media&supportsAllDrives=true`
-    );
-    if (!response.ok) return null;
-    const rawContent = await response.text();
-    try {
-      const decompressed = LZString.decompressFromUTF16(rawContent);
-      if (decompressed && decompressed.startsWith('{')) return decompressed;
-    } catch { /* fallback */ }
-    return rawContent;
+      `https://www.googleapis.com/drive/v3/files/${id}?supportsAllDrives=true`, {method:'DELETE'});
+    if (!response.ok) throw Error('Backup deletion failed');
   }
 }
 

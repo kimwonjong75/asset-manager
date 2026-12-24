@@ -7,6 +7,8 @@
 // 보여준다(라이브 재조회 없음 — 계산 근거는 모달을 연 시점의 N에 고정, TurtleExecuteModal과 동일 관례).
 // [샀음 기록] → actions.recordTurtleBuy. 성공하면 닫힘, 실패하면 사유 표시 + pending 유지(커밋 없음).
 
+import { StockTaxFields } from '../StockTaxFields';
+import { readTaxFields } from '../../utils/stockLedger';
 import React, { useMemo, useState } from 'react';
 import { usePortfolio } from '../../contexts/PortfolioContext';
 import {
@@ -113,7 +115,7 @@ const TurtleHoldingsBuyModal: React.FC = () => {
   const displayFxRate = resolvePositionFxRate(row.currency, data.exchangeRates);
   const estimatedTotalKRW = estimatedLocalTotal > 0 && displayFxRate != null ? estimatedLocalTotal * displayFxRate : null;
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!canSubmit) return;
     setIsSubmitting(true);
@@ -123,6 +125,7 @@ const TurtleHoldingsBuyModal: React.FC = () => {
       if (!watchItem) { setIsSubmitting(false); return; }
       const fxRate = resolvePositionFxRate(watchItem.currency ?? row.currency, data.exchangeRates) ?? undefined;
       const res = await actions.recordTurtleBuy({
+        ...readTaxFields(new FormData(e.currentTarget)),
         mode: 'reentry', watchItemId: watchItem.id,
         ticker: watchItem.ticker, exchange: watchItem.exchange, name: watchItem.name,
         categoryId: watchItem.categoryId, currency: watchItem.currency ?? row.currency,
@@ -137,6 +140,7 @@ const TurtleHoldingsBuyModal: React.FC = () => {
     if (!position || !row.assetId) { setIsSubmitting(false); return; }
     const fxRate = resolvePositionFxRate(row.currency, data.exchangeRates) ?? undefined;
     const res = await actions.recordTurtleBuy({
+      evidence: readTaxFields(new FormData(e.currentTarget)).evidence,
       mode: 'pyramid', assetId: row.assetId, positionId: position.id,
       fillDate, fillPrice: priceNum, quantity: qtyNum, nAtFill: n ?? 0, fxRate,
     });
@@ -243,6 +247,8 @@ const TurtleHoldingsBuyModal: React.FC = () => {
             <CircleAlert className="h-4 w-4 mt-0.5 shrink-0" aria-hidden="true" />{error}
           </div>
         )}
+        {instrument && <StockTaxFields exchange={instrument.exchange} key={rowKey} categoryId={instrument.categoryId} owner={instrument.owner}
+          mode={watchItem ? 'new' : 'fill'} bound={data.assets.find(a => a.id === row.assetId)?.taxAccount} />}
       </form>
     </Modal>
   );

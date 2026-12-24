@@ -8,6 +8,9 @@
 // 잘못된 JSON은 JSON.parse가 throw → 호출측에서 try-catch로 처리.
 // (tableLayout localStorage 반영 + CustomEvent dispatch는 부수효과라 훅에 남는다.)
 
+import { FILE_EXTRAS, PORTFOLIO_SAVE_DOMAINS, type PortfolioSaveSnapshot } from '../types/portfolioSave';
+import { normalizeTaxBook } from './taxBook';
+import { decodePortfolio } from './portfolioCodec';
 import { Asset, BuyRecord, PortfolioSnapshot, SellRecord, WatchlistItem, ExchangeRates, AllocationTargets } from '../types';
 import type { CategoryStore } from '../types/category';
 import type { KnowledgeBase } from '../types/knowledge';
@@ -26,10 +29,12 @@ export interface ParsedTableLayout {
 // 전 도메인 파싱 결과. LoadedData(useGoogleDriveSync)의 옵셔널 규약을 따르되,
 // 백업 전용 UI 필드(tableLayout / columnConfig[레거시] / lastUpdateDate)까지 포함한다.
 export interface ParsedPortfolioPayload {
+  [FILE_EXTRAS]?: Record<string, unknown>;
   assets: Asset[];
   portfolioHistory: PortfolioSnapshot[];
   sellHistory: SellRecord[];
   buyHistory: BuyRecord[];
+  taxBook: import('../types/stockTax').TaxBook;
   watchlist: WatchlistItem[];
   exchangeRates?: ExchangeRates;
   allocationTargets?: AllocationTargets;
@@ -48,6 +53,15 @@ export interface ParsedPortfolioPayload {
   lastUpdateDate?: string;
 }
 
+const managed: ReadonlySet<string> = new Set(PORTFOLIO_SAVE_DOMAINS);
+export function fileExtras(raw: Record<string, unknown>) {
+  return Object.fromEntries(Object.entries(raw).filter(([key]) => !managed.has(key)));
+}
+export function portfolioFile(snapshot: PortfolioSaveSnapshot) {
+  const { [FILE_EXTRAS]: extra, ...current } = snapshot;
+  return { ...extra, ...current };
+}
+
 // 배열/null이 아닌 순수 객체 판별.
 function isPlainObject(v: unknown): v is Record<string, unknown> {
   return typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -58,7 +72,7 @@ function isPlainObject(v: unknown): v is Record<string, unknown> {
  * @throws SyntaxError 잘못된 JSON일 때 (JSON.parse가 던짐)
  */
 export function parsePortfolioPayload(json: string): ParsedPortfolioPayload {
-  const raw = JSON.parse(json);
+  const raw = JSON.parse(decodePortfolio(json));
   const data: Record<string, unknown> = isPlainObject(raw) ? raw : {};
 
   // 배열 도메인 — 배열이 아니면 [] (오염된 페이로드 방어)
@@ -98,10 +112,12 @@ export function parsePortfolioPayload(json: string): ParsedPortfolioPayload {
   const lastUpdateDate = typeof data.lastUpdateDate === 'string' ? data.lastUpdateDate : undefined;
 
   return {
+    [FILE_EXTRAS]: fileExtras(data),
     assets,
     portfolioHistory,
     sellHistory,
     buyHistory,
+    taxBook: normalizeTaxBook(data.taxBook),
     watchlist,
     exchangeRates,
     allocationTargets,

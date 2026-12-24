@@ -15,6 +15,8 @@ import StatCard from './StatCard';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, BarChart, Bar, Cell } from 'recharts';
 import { usePortfolio } from '../contexts/PortfolioContext';
 import { splitRealizedPL, buildSoldPLBreakdownRows } from '../utils/soldPLBreakdown';
+import { sellCsv } from '../utils/tradeCsv';
+import { TaxReview } from './TaxReview';
 import { computeSoldRecordPL } from '../utils/portfolioMetrics';
 import { mergeSellRecords } from '../utils/sellRecords';
 
@@ -121,8 +123,8 @@ const SellAnalyticsPage: React.FC<SellAnalyticsPageProps> = ({ assets, sellHisto
 
   const overview = useMemo(() => {
     const totalSoldAmount = recordWithCalc.reduce((s, r) => s + r.sellTotalKRW, 0);
-    const totalPurchase = recordWithCalc.reduce((s, r) => s + r.purchaseKRW, 0);
-    const totalProfit = totalSoldAmount - totalPurchase;
+    const totalPurchase = recordWithCalc.reduce((s, r) => s + (r.hasCostBasis ? r.purchaseKRW : 0), 0);
+    const totalProfit = recordWithCalc.reduce((s, r) => s + r.realized, 0);
     const totalReturn = totalPurchase === 0 ? 0 : (totalProfit / totalPurchase) * 100;
     const soldCount = recordWithCalc.length;
     // 이익/손실 분해 — 합계는 totalProfit과 항상 일치(같은 realized를 부호로만 나눔)
@@ -150,6 +152,7 @@ const SellAnalyticsPage: React.FC<SellAnalyticsPageProps> = ({ assets, sellHisto
   const trendData = useMemo(() => {
     const map = new Map<string, { period: string; realized: number }>();
     recordWithCalc.forEach(r => {
+      if (!r.hasCostBasis) return;
       const k = groupKey(r.sellDate);
       const prev = map.get(k) || { period: k, realized: 0 };
       prev.realized += r.realized;
@@ -161,6 +164,7 @@ const SellAnalyticsPage: React.FC<SellAnalyticsPageProps> = ({ assets, sellHisto
   const rankingData = useMemo(() => {
     const map = new Map<string, { name: string; realized: number; returnPct: number; count: number }>();
     recordWithCalc.forEach(r => {
+      if (!r.hasCostBasis) return;
       const prev = map.get(r.ticker) || { name: r.name, realized: 0, returnPct: 0, count: 0 };
       prev.realized += r.realized;
       prev.returnPct += r.returnPct;
@@ -174,7 +178,8 @@ const SellAnalyticsPage: React.FC<SellAnalyticsPageProps> = ({ assets, sellHisto
 
   const histogramData = useMemo(() => {
     if (recordWithCalc.length === 0) return [];
-    const values = recordWithCalc.map(r => r.realized);
+    const values = recordWithCalc.filter(r => r.hasCostBasis).map(r => r.realized);
+    if (!values.length) return [];
     const min = Math.min(...values);
     const max = Math.max(...values);
     const bins = 10;
@@ -193,6 +198,8 @@ const SellAnalyticsPage: React.FC<SellAnalyticsPageProps> = ({ assets, sellHisto
 
   return (
     <div className="space-y-6">
+      <TaxReview />
+      {recordWithCalc.some(r => !r.hasCostBasis) && <p className="text-xs text-warning">원가 미확인 매도는 투자손익과 수익률 계산에서 제외했습니다.</p>}
       <Card bodyClassName="space-y-3">
         {/* 기간 선택 */}
         <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3">
@@ -266,9 +273,7 @@ const SellAnalyticsPage: React.FC<SellAnalyticsPageProps> = ({ assets, sellHisto
           </div>
           <button
             onClick={() => {
-              const header = ['sellDate','name','ticker','sellQuantity','sellPriceKRW','purchaseKRW','realized','returnPct'];
-              const rows = recordWithCalc.map(r => [r.sellDate, r.name, r.ticker, r.sellQuantity, Math.round(r.sellTotalKRW), Math.round(r.purchaseKRW), Math.round(r.realized), r.returnPct.toFixed(2)]);
-              const csv = [header.join(','), ...rows.map(row => row.join(','))].join('\n');
+              const csv = sellCsv(recordWithCalc);
               const blob = new Blob([`\uFEFF${csv}`], { type: 'text/csv;charset=utf-8;' });
               const url = URL.createObjectURL(blob);
               const a = document.createElement('a');
@@ -291,9 +296,9 @@ const SellAnalyticsPage: React.FC<SellAnalyticsPageProps> = ({ assets, sellHisto
         <StatCard title="총 매도금액" value={formatKRW(overview.totalSoldAmount)} tooltip="선택된 필터에 해당하는 매도 합계" />
         <StatCard
           title="매도 수익"
-          value={formatKRW(overview.totalProfit)}
+          value={overview.soldCount && !overview.totalPurchase ? '원가 미확인' : formatKRW(overview.totalProfit)}
           direction={getDirection(overview.totalProfit)}
-          tooltip="매도금액 - 매수원가 (하단은 이익 건 합계 / 손실 건 합계, 둘을 더하면 매도 수익)"
+          tooltip="매도 당시 원가가 있는 거래의 비용 차감 전 투자성과"
           breakdown={buildSoldPLBreakdownRows(overview, formatKRW)}
         />
         <StatCard title="매도 수익률" value={`${overview.totalReturn.toFixed(2)}%`} direction={getDirection(overview.totalReturn)} tooltip="수익/매수원가" />

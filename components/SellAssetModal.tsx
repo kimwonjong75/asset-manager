@@ -1,6 +1,8 @@
 // components/SellAssetModal.tsx
 // 수정된 버전: 매도 통화를 자산 통화로 고정
 
+import { StockTaxFields } from './StockTaxFields';
+import { readTaxFields } from '../utils/stockLedger';
 import React, { useState, useId } from 'react';
 import { Currency, CURRENCY_SYMBOLS } from '../types';
 import type { OwnerTradeTarget } from '../types/ownerTrade';
@@ -89,7 +91,7 @@ function SellForm(target: OwnerTradeTarget & { position: Asset }) {
   const priceInvalid = errorShown && ((missingFields && !sellPrice) || priceNotPositive);
   const quantityInvalid = errorShown && ((missingFields && !sellQuantity) || quantityOutOfRange);
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     
     if (formError) {
@@ -102,6 +104,7 @@ function SellForm(target: OwnerTradeTarget & { position: Asset }) {
 
     // 방침 또는 체크박스가 정한 전량 체결의 감시 전환은 원장과 함께 저장한다.
     const result = await actions.recordTurtleSell({
+      evidence: readTaxFields(new FormData(e.currentTarget)).evidence,
       assetId: asset.id,
       sellQuantity: quantity,
       sellPrice: price,       // 자산 통화 기준 매도가
@@ -276,6 +279,7 @@ function SellForm(target: OwnerTradeTarget & { position: Asset }) {
             </div>
           </div>
 
+          <StockTaxFields exchange={asset.exchange} categoryId={asset.categoryId} mode="fill" owner={target.owner} bound={asset.taxAccount} />
           <OwnerTradeBalance target={target} change={-Number(sellQuantity)} />
           {/* 예상 매도금액 */}
           {estimatedTotal > 0 && (

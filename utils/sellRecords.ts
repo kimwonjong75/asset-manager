@@ -18,18 +18,24 @@ import { Asset, SellRecord } from '../types';
  *   · **`sellHistory`가 우선** — 같은 id가 양쪽에 있으면 `sellHistory` 쪽만 남는다.
  *   · 인라인 레코드는 소속 자산에서 `assetId/ticker/name/categoryId`를 채운 뒤
  *     트랜잭션 필드로 덮어쓴다(스프레드 순서 유지).
- *   · 중복 판정은 **`sellHistory`의 id 집합으로만** 한다. 서로 다른 자산이 같은 트랜잭션 id를
- *     들고 있는 비정상 데이터는 기존과 동일하게 둘 다 통과한다(여기서 조용히 지우지 않는다).
+ *   · 원거래 ID가 있으면 최초 1건만 보존하고 없는 경우 임의 병합하지 않는다.
  *   · 반환 순서: `sellHistory` 전부 → 인라인(자산 순서 → 트랜잭션 순서).
  */
 export const mergeSellRecords = (sellHistory: SellRecord[], assets: Asset[]): SellRecord[] => {
-  const sellHistoryIds = new Set(sellHistory.map(r => r.id));
+  const sellHistoryIds = new Set<string>();
+  const history = sellHistory.filter(r => {
+    if (!r.id) return true;
+    if (sellHistoryIds.has(r.id)) return false;
+    sellHistoryIds.add(r.id);
+    return true;
+  });
   const inlineRecords: SellRecord[] = [];
 
   for (const a of assets) {
     if (!a.sellTransactions || a.sellTransactions.length === 0) continue;
     for (const t of a.sellTransactions) {
       if (sellHistoryIds.has(t.id)) continue;
+      if (t.id) sellHistoryIds.add(t.id);
       inlineRecords.push({
         assetId: a.id,
         ticker: a.ticker,
@@ -40,5 +46,5 @@ export const mergeSellRecords = (sellHistory: SellRecord[], assets: Asset[]): Se
     }
   }
 
-  return [...sellHistory, ...inlineRecords];
+  return [...history, ...inlineRecords];
 };

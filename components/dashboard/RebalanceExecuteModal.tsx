@@ -14,6 +14,8 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { usePortfolio } from '../../contexts/PortfolioContext';
 import { ActionItem } from '../../types/actionQueue';
 import { Currency } from '../../types';
+import { StockTaxFields } from '../StockTaxFields';
+import { readTaxFields } from '../../utils/stockLedger';
 import { TurtleFill } from '../../utils/turtleExecution';
 import { formatOriginalCurrency } from '../portfolio-table/utils';
 import Modal from '../common/Modal';
@@ -95,17 +97,18 @@ const RebalanceExecuteModal: React.FC<Props> = ({ executeRebalanceAction }) => {
 
   if (!action || !resolution) return null;
 
+  const holding = data.assets.find(a => a.id === action.assetId);
   const priceNum = parseFloat(fillPrice);
   const qtyNum = parseFloat(quantity);
   const overSell = resolution.mode === 'sell' && resolution.maxQty != null && qtyNum > resolution.maxQty;
   const canSubmit = !resolution.blocked && !!fillDate && priceNum > 0 && qtyNum > 0 && !overSell && !isSubmitting;
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!canSubmit) return;
     setIsSubmitting(true);
     setError(null);
-    const res = await executeRebalanceAction(action, { fillDate, fillPrice: priceNum, quantity: qtyNum });
+    const res = await executeRebalanceAction(action, { ...readTaxFields(new FormData(e.currentTarget)), fillDate, fillPrice: priceNum, quantity: qtyNum });
     if (res.ok) {
       onClose();
     } else {
@@ -179,6 +182,8 @@ const RebalanceExecuteModal: React.FC<Props> = ({ executeRebalanceAction }) => {
 
           {error && <div className="flex items-start gap-1.5 text-sm text-danger bg-danger-soft border border-danger/30 rounded-md px-3 py-2" role="alert"><CircleAlert className="h-4 w-4 mt-0.5 shrink-0" aria-hidden="true" />{error}</div>}
 
+          <StockTaxFields exchange={holding?.exchange ?? ('exchangeLabel' in resolution ? resolution.exchangeLabel : undefined)} key={action.id} mode={action.assetId ? 'fill' : 'new'} bound={holding?.taxAccount} owner={holding?.owner}
+            categoryId={holding?.categoryId ?? Number(action.ruleSnapshot.categoryId)} />
         </form>
     </Modal>
   );

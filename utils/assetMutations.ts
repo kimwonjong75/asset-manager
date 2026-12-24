@@ -45,8 +45,12 @@ export function buildSellMutation(input: SellMutationInput): SellMutationResult 
   const sellTransaction: SellTransaction = {
     id: transactionId,
     owner: getAssetOwner(asset),
+    taxAccount: asset.taxAccount,
     quantityUnit: getOwnerQuantityUnit(asset),
     sellDate,
+    originalPurchasePrice: asset.purchasePrice,
+    originalPurchaseExchangeRate: asset.purchaseExchangeRate,
+    originalCurrency: asset.currency,
     sellPrice: sellPrice * sellExchangeRate,
     sellPriceOriginal,
     sellQuantity,
@@ -101,6 +105,7 @@ export function buildBuyRecord(asset: Asset, fill: Pick<BuyRecord, 'id' | 'buyDa
     name: asset.customName?.trim() || asset.name,
     exchange: asset.exchange,
     owner: getAssetOwner(asset),
+    taxAccount: asset.taxAccount,
     quantityUnit: getOwnerQuantityUnit(asset),
     currency: asset.currency,
   };
@@ -122,7 +127,11 @@ export function buildBuyMoreMutation(input: BuyMoreMutationInput): BuyMoreMutati
 
   let newExchangeRate = asset.purchaseExchangeRate;
   if (asset.currency !== Currency.KRW && asset.purchaseExchangeRate) {
-    newExchangeRate = (oldQuantity * asset.purchaseExchangeRate + buyQuantity * buyExchangeRate) / newTotalQuantity;
+    const oldForeign = oldQuantity * oldPrice;
+    const addedForeign = buyQuantity * buyPrice;
+    if (oldForeign + addedForeign > 0) {
+      newExchangeRate = (oldForeign * asset.purchaseExchangeRate + addedForeign * buyExchangeRate) / (oldForeign + addedForeign);
+    }
   }
 
   const d = new Date(buyDate);

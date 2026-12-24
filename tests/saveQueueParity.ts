@@ -82,11 +82,14 @@ async function run(): Promise<void> {
     check('pending: B1 저장 시작', c.calls.length, 1);
     check('pending: in-flight 중 상태 saving', q.getState(), 'saving');
     q.request('B2');
+    check('후속 디바운스 대기', q.hasWaiting(), true);
     await sleep(DEBOUNCE + 10); // B2 타이머 fire → pending에 저장 (아직 두번째 save 미발생)
     check('pending: in-flight라 아직 두번째 save 없음', c.calls.length, 1);
+    check('후속 저장 대기', q.hasWaiting(), true);
     c.resolveNext(); // B1 settle → pending B2 자동 저장
     await sleep(10);
     check('pending: settle 후 두번째 save 발생', c.calls.length, 2);
+    check('후속 슬롯 해제', q.hasWaiting(), false);
     check('pending: 두번째 save는 B2', c.calls[1], 'B2');
     c.resolveNext();
     await sleep(5);

@@ -29,6 +29,7 @@ export const GLOBAL_PERIOD_SHORT_LABELS: Record<GlobalPeriod, string> = {
 interface SoldAssetsStatsProps {
     stats: RealizedPLBreakdown & {
         soldCount: number;
+        unresolvedCount?: number;
         totalSoldAmount: number;
         totalSoldPurchaseValue: number;
         totalSoldProfit: number;
@@ -54,13 +55,14 @@ const SoldAssetsStats: React.FC<SoldAssetsStatsProps> = ({ stats, globalPeriod, 
         <Card
             title="실현 손익"
             description={`기간: ${GLOBAL_PERIOD_SHORT_LABELS[globalPeriod]}`}
-            actions={<ScopeChip label="전체 계정 기준" tone="warning" title="매도 기록에는 계정 정보가 없습니다" />}
+            actions={<ScopeChip label="전체 계정 기준" tone="warning" title="투자성과 합계입니다. 세금은 수익 통계에서 명의별로 확인하세요." />}
         >
 
             {hasSales ? (
                 <div>
-                    <p className="text-xs text-gray-500">매도 수익</p>
-                    <p className={`text-2xl font-bold tabular-nums ${profitColor}`}>{formatCurrencyKRW(stats.totalSoldProfit)}</p>
+                    <p className="text-xs text-gray-500">매도 수익 · 비용 차감 전</p>
+                    {!!stats.unresolvedCount && <p className="text-xs text-warning">원가 미확인 {stats.unresolvedCount}건 제외</p>}
+                    <p className={`text-2xl font-bold tabular-nums ${profitColor}`}>{stats.unresolvedCount === stats.soldCount ? '원가 미확인' : formatCurrencyKRW(stats.totalSoldProfit)}</p>
                     <p className="mt-0.5 text-sm text-gray-400">
                         수익률 <span className={`tabular-nums ${directionTextClass(stats.soldReturn)}`}>{stats.soldReturn.toFixed(2)}%</span>
                         {' · '}매도 {stats.soldCount}건
