@@ -1,6 +1,5 @@
 import React, { useEffect } from 'react';
 import { usePortfolio } from '../contexts/PortfolioContext';
-import { RETENTION_OPTIONS } from '../types/backup';
 import { useConfirm } from '../hooks/useConfirm';
 import ConfirmDialog from './common/ConfirmDialog';
 import Button from './common/Button';
@@ -8,7 +7,7 @@ import { RotateCcw, Trash2 } from 'lucide-react';
 
 const BackupSettingsSection: React.FC = () => {
   const { derived, actions } = usePortfolio();
-  const { backupList, backupSettings, isBackingUp, lastBackup, isExporting } = derived;
+  const { backupList, backupSettings, isBackingUp, backupStatus, lastBackup, isExporting } = derived;
   const { confirm, confirmRequest } = useConfirm();
 
   // 설정 탭 진입 시 백업 목록 로드
@@ -18,10 +17,6 @@ const BackupSettingsSection: React.FC = () => {
 
   const handleToggle = () => {
     actions.updateBackupSettings({ ...backupSettings, enabled: !backupSettings.enabled });
-  };
-
-  const handleRetentionChange = (count: number) => {
-    actions.updateBackupSettings({ ...backupSettings, retentionCount: count });
   };
 
   const handleManualBackup = async () => {
@@ -52,7 +47,7 @@ const BackupSettingsSection: React.FC = () => {
       {/* 헤더 */}
       <div className="px-6 py-5 border-b border-gray-700">
         <h2 className="text-xl font-bold text-white">데이터 백업 설정</h2>
-        <p className="text-gray-400 text-sm mt-1">Drive 백업은 원장과 같은 폴더에 보관됩니다. 수동 백업은 자동 설정과 관계없이 새 사본을 만들며 자동 정리에서 제외됩니다.</p>
+        <p className="text-gray-400 text-sm mt-1">Drive 백업은 원장과 같은 폴더에 보관됩니다. 수동 백업은 자동 설정과 관계없이 새 사본을 만듭니다. 기존 파일은 자동으로 삭제하지 않습니다.</p>
       </div>
 
       <div className="px-6 py-4 space-y-5">
@@ -63,6 +58,7 @@ const BackupSettingsSection: React.FC = () => {
             <p className="text-gray-400 text-xs mt-0.5">시세 준비가 끝나면 확인된 원장을 백업합니다</p>
           </div>
           <button
+            aria-label="자동 백업" aria-pressed={backupSettings.enabled}
             onClick={handleToggle}
             className={`flex-shrink-0 w-12 h-6 rounded-full transition-colors relative ${
               backupSettings.enabled ? 'bg-primary' : 'bg-gray-600'
@@ -76,21 +72,11 @@ const BackupSettingsSection: React.FC = () => {
           </button>
         </div>
 
-        {/* 보관 개수 + 마지막 백업 + 수동 백업 */}
-        <div className="flex items-center justify-between flex-wrap gap-3">
-          <div className="flex items-center gap-3">
-            <label className="text-sm text-gray-300">자동 백업 보관 개수</label>
-            <select
-              value={backupSettings.retentionCount}
-              onChange={(e) => handleRetentionChange(Number(e.target.value))}
-              className="bg-gray-700 border border-gray-600 rounded-md py-1.5 px-2 text-white text-sm"
-            >
-              {RETENTION_OPTIONS.map(n => (
-                <option key={n} value={n}>최근 {n}개</option>
-              ))}
-            </select>
-          </div>
-
+        <div className="space-y-2" aria-busy={isBackingUp}>
+          <p role="status" className="text-sm text-gray-200">
+            {backupStatus}
+            {isBackingUp && ' 완료될 때까지 이 탭을 열어 두세요.'}
+          </p>
           <div className="flex items-center gap-3">
             <span className="text-xs text-gray-400">
               이 기기에서 마지막으로 검증한 백업 · {lastBackup ? `${displayTime(lastBackup.at)} · ${lastBackup.manual ? '수동' : '자동'} · 저장 번호 ${lastBackup.generation}` : '기록 없음'}

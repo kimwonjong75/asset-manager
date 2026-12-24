@@ -9,17 +9,32 @@ export interface BackupInfo {
 
 export interface BackupSettings {
   enabled: boolean;
-  retentionCount: number;
+  retentionCount?: number; // Preserved for compatibility. No automatic deletion.
 }
 
 export const DEFAULT_BACKUP_SETTINGS: BackupSettings = {
   enabled: true,
-  retentionCount: 10,
 };
 
-export const RETENTION_OPTIONS = [3, 5, 7, 10] as const;
+export interface AutoBackupIntent {
+  id: string;
+  name: string;
+  date: string;
+  generation: number;
+  sourceHash: string;
+}
+
+export interface BackupPlan {
+  name: string;
+  generation: number;
+  content: string;
+  encoded: string;
+  digest: string;
+  properties: Record<string,string>;
+}
 
 export interface BackupResult {
+  outcome?: 'created' | 'resumed' | 'verified';
   at: string;
   generation: number;
   manual: boolean;

@@ -227,12 +227,12 @@ export const PortfolioProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   }, [shouldAutoUpdate, assets.length, hasAutoUpdated, isMarketLoading, runPriceRefresh, refreshMarketOverview, setHasAutoUpdated, setShouldAutoUpdate]);
 
   // P4: 일일 백업은 시세 갱신 여부와 무관하게 "시세가 준비된 날" 1회 — 신선도 게이트가 갱신을 건너뛴
-  // 날에도 백업이 빠지지 않도록 자동 갱신 effect에서 분리했다(중복 방지는 useBackup의 날짜 키가 담당).
+  // 날에도 백업이 빠지지 않도록 자동 갱신 effect에서 분리했다(중복 방지는 정상 백업 재검사와 세션 내 일자 확인으로 처리).
   useEffect(() => {
     if (isSignedIn && hasAutoUpdated && assets.length > 0 && !isMarketLoading && !ledger.savePending) {
       backup.performBackup();
     }
-  }, [isSignedIn, hasAutoUpdated, assets.length, isMarketLoading, ledger.savePending, backup.performBackup]);
+  }, [isSignedIn, hasAutoUpdated, assets.length, isMarketLoading, ledger.savePending, backup.performBackup, backup.retrySignal, backup.backupSettings.enabled]);
 
   // P4: 탭이 다시 보일 때(visibilitychange) 신선도 게이트를 재확인 — 앱을 켜 둔 채 오래 방치한 뒤
   // 돌아왔을 때도 "오래됐으면" 갱신한다(useMarketOverview의 visibilitychange 패턴과 동일).
@@ -809,6 +809,7 @@ export const PortfolioProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       backupList: backup.backupList,
       backupSettings: backup.backupSettings,
       isBackingUp: backup.isBackingUp,
+      backupStatus: backup.backupStatus,
       marketOverview: marketOverviewData,
       marketOverviewStatus,
       marketOverviewError,

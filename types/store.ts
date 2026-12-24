@@ -197,6 +197,7 @@ export interface DerivedState {
   backupList: BackupInfo[];
   backupSettings: BackupSettings;
   isBackingUp: boolean;
+  backupStatus: string | null;
   // 시장 요약(금 김치 프리미엄 + 환율) — 원시 스냅샷. 프리미엄은 UI에서 유효환율로 파생.
   marketOverview: MarketOverviewSnapshot | null;
   marketOverviewStatus: MarketOverviewStatus;

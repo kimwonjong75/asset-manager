@@ -145,6 +145,20 @@ export class DriveLedger {
       content,ledgerId:index.chain[0].id,generation:commit.generation,
       receiptCreatedAt:new Date(receipt.createdTime).toISOString(),checkedAt:new Date().toISOString(),
       bodySHA256:index.head.sha256Checksum,receiptSHA256:receipt.sha256Checksum,
+      // An earlier successful daily backup can predate today's latest save.
+      sourceAt:async (generation,bodyHash) => {
+        guard();
+        if (!Number.isSafeInteger(generation) || generation < 1) return;
+        const entry = index.chain[generation-1];
+        if (!entry || entry.sha256Checksum !== bodyHash) return;
+        if (generation === commit.generation) return content;
+        const bytes = await reader.lookup(()=>this.io.readRaw(entry.id));
+        ensure(await sha256(bytes) === bodyHash,changed);
+        const previous: LedgerCommit = JSON.parse(await decodeLedger(bytes));
+        checkCommit(previous,entry,generation);
+        guard();
+        return previous.content;
+      },
       recheck:async () => {
         guard();
         const now = await reader.scan();

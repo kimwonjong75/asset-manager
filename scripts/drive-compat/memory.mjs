@@ -45,7 +45,7 @@ export function memoryDrive() {
       return json({id});
     }
     const form = options.body;
-    const parts = form instanceof Blob ? (await form.text()).split('--' + form.type.split('boundary=')[1]) : [];
+    const parts = Object.prototype.toString.call(form)==='[object Blob]' ? (await form.text()).split('--' + form.type.split('boundary=')[1]) : [];
     const part = i => parts[i].slice(parts[i].indexOf('\r\n\r\n')+4,-2);
     const meta = JSON.parse(parts.length ? part(1) : await form.get('metadata').text());
     if (method === 'POST' && meta.id && files.has(meta.id)) return json({},409);

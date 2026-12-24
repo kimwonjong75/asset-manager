@@ -304,7 +304,8 @@ const AppContent: React.FC = () => {
                 {/* Stage B: 상태 표시 단일 마운트 — 모바일은 헤더 아래 한 줄(order-last w-full), md 이상은 우측 컨트롤 왼쪽 인라인.
                     표시할 메시지가 없으면 컴포넌트가 null → 빈 래퍼는 empty:hidden 으로 공간을 차지하지 않는다 */}
                 <div className="order-last w-full pb-1.5 md:order-none md:w-auto md:pb-0 md:ml-auto empty:hidden" aria-live="polite">
-                  <UpdateStatusIndicator isLoading={status.isLoading} successMessage={status.successMessage} />
+                  <UpdateStatusIndicator isLoading={status.isLoading || derived.isBackingUp}
+                    successMessage={derived.isBackingUp ? derived.backupStatus : status.successMessage} />
                 </div>
                 <div className="flex items-center gap-1.5 sm:gap-2 flex-shrink-0 py-1.5 md:py-0">
                   {/* Stage B 앱바 = 탭별 선택 컨트롤(데스크탑) + 공통 4컨트롤 [갱신+기준시각] [+ 자산 추가] [🔔 브리핑] [아바타] */}

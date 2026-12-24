@@ -1,4 +1,4 @@
-import { useState, useCallback, useRef } from 'react';
+import { useState, useCallback, useEffect, useRef } from 'react';
 import { googleDriveService } from '../services/googleDriveService';
 import { type BackupDependencies, type BackupResult, type BackupInfo, type BackupSettings, DEFAULT_BACKUP_SETTINGS } from '../types/backup';
 import { COPY_PREFIX, MANUAL_PREFIX, LedgerConflict } from '../utils/driveLedger';
@@ -52,26 +52,20 @@ export function useBackup({ isSignedIn, readConfirmed, onError, onProgress }: Ba
     saveSettings(s);
   }, []);
 
-  const cleanupOldBackups = useCallback(async (retentionCount: number) => {
-    try {
-      const files = await googleDriveService.listBackups();
-      const backups = files
-        .filter(f => f.name.startsWith(COPY_PREFIX))
-        .map(f => ({ ...f, date: extractDateFromFileName(f.name) }))
-        .filter(f => f.date)
-        .sort((a,b)=>(b.createdTime ?? b.date).localeCompare(a.createdTime ?? a.date)); // 최신순
-
-      if (backups.length > retentionCount) {
-        const toDelete = backups.slice(retentionCount);
-        for (const file of toDelete) {
-          await googleDriveService.deleteBackup(file.id);
-          log.info(`오래된 백업 삭제: ${file.name}`);
-        }
-      }
-    } catch (err) {
-      log.error('백업 정리 실패',err instanceof Error ? err.name : 'cleanup');
+  const [backupStatus,setBackupStatus] = useState<string | null>(null);
+  const checkedDay = useRef('');
+  const autoQueued = useRef(false);
+  const [retrySignal,setRetrySignal] = useState(0);
+  useEffect(() => {
+    if (!isSignedIn) {
+      checkedDay.current = '';
+      autoQueued.current = false;
+      return;
     }
-  },[]);
+    const online = () => setRetrySignal(value=>value+1);
+    window.addEventListener('online',online);
+    return () => window.removeEventListener('online',online);
+  },[isSignedIn]);
 
   // 백업 목록 조회
   const loadBackupList = useCallback(async () => {
@@ -100,33 +94,57 @@ export function useBackup({ isSignedIn, readConfirmed, onError, onProgress }: Ba
   }, [isSignedIn]);
 
   const performBackup = useCallback(async (manual = false) => {
-    if (!isSignedIn || isRunningRef.current) return;
-    const settings = loadSettings();
     const today = localDateString();
-    if (!manual && (!settings.enabled || localStorage.getItem(LS_KEY_LAST_DATE) === today)) return;
+    if (!isSignedIn || (!manual && (!loadSettings().enabled || checkedDay.current === today))) return;
+    if (isRunningRef.current) {
+      if (!manual) autoQueued.current = true;
+      return;
+    }
     isRunningRef.current = true;
     setIsBackingUp(true);
+    const kind = manual ? '수동' : '자동';
+    setBackupStatus(kind + ' 백업 확인 중...');
     if (manual) onError(null);
+    const leaving = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = true;
+    };
+    window.addEventListener('beforeunload',leaving);
     try {
       const copy = await readConfirmed();
       const result = await googleDriveService.createBackup(today,copy,manual);
-      setLastBackup(result);
+      copy.assertLocal();
+      if (!manual) checkedDay.current = today;
+      // Recovering an older daily backup must not move a later manual timestamp backwards.
+      const last = lastVerified();
+      const latest = last && Date.parse(last.at) > Date.parse(result.at) ? last : result;
+      setLastBackup(latest);
       try {
-        localStorage.setItem(LAST_VERIFIED, JSON.stringify(result));
+        localStorage.setItem(LAST_VERIFIED, JSON.stringify(latest));
         if (!manual) localStorage.setItem(LS_KEY_LAST_DATE,today);
       } catch { log.warn('백업 시각 로컬 기록 실패'); }
-      if (manual) onProgress('Drive 수동 백업을 다시 읽어 저장 번호 ' + result.generation + '과 내용을 확인했습니다.');
-      else await cleanupOldBackups(settings.retentionCount);
-      await loadBackupList();
+      const action = result.outcome === 'verified' ? '재확인 완료' :
+        result.outcome === 'resumed' ? '재개 후 완료' : '완료';
+      const message = kind + ' 백업 ' + action + ' · 저장 번호 ' + result.generation;
+      setBackupStatus(message);
+      onProgress(message);
     } catch (err) {
-      if (manual) onError(err instanceof LedgerConflict ? err.message :
-        '수동 백업을 확인하지 못했습니다. 연결과 백업 목록을 확인한 후 다시 시도하세요. 이전 백업은 유지됩니다.');
+      const reason = err instanceof LedgerConflict ? err.message :
+        '연결과 백업 목록을 확인한 뒤 다시 시도하세요. 기존 파일은 유지됩니다.';
+      setBackupStatus(kind + ' 백업 확인 보류 · ' + reason);
+      if (manual) onError(reason);
       log.error('백업 실패',err instanceof Error ? err.name : 'backup');
     } finally {
+      window.removeEventListener('beforeunload',leaving);
       isRunningRef.current = false;
       setIsBackingUp(false);
+      if (autoQueued.current) {
+        autoQueued.current = false;
+        setRetrySignal(value=>value+1);
+      }
     }
-  },[isSignedIn,readConfirmed,cleanupOldBackups,loadBackupList,onError,onProgress]);
+    await loadBackupList();
+  },[isSignedIn,readConfirmed,loadBackupList,onError,onProgress]);
 
   const exportConfirmed = useCallback(async () => {
     if (exporting.current) return;
@@ -180,7 +198,7 @@ export function useBackup({ isSignedIn, readConfirmed, onError, onProgress }: Ba
   }, [isSignedIn]);
 
   return {
-    lastBackup, isExporting, exportConfirmed,
+    lastBackup, isExporting, exportConfirmed, backupStatus, retrySignal,
     backupSettings,
     updateSettings,
     backupList,

@@ -9,7 +9,7 @@ export interface GoogleUser {
   picture?: string;
 }
 
-import type { BackupResult } from '../types/backup';
+import type { AutoBackupIntent, BackupPlan, BackupResult } from '../types/backup';
 import { sha256 } from '../utils/ledgerCodec';
 import { DriveLedger } from './driveLedger';
 import type { ConfirmedLedger, DriveEntry, DriveStamp } from '../types/driveLedger';
@@ -363,6 +363,15 @@ class GoogleDriveService {
     return saved as DriveStamp;
   }
 
+  private async reserveIds(count: number): Promise<string[]> {
+    const response = await this.authenticatedFetch(
+      'https://www.googleapis.com/drive/v3/files/generateIds?space=drive&type=files&count=' + count, {cache:'no-store'});
+    if (!response.ok) throw Error('Cannot reserve Drive IDs');
+    const data = await response.json();
+    ensure(Array.isArray(data.ids) && data.ids.length === count && data.ids.every(validId));
+    return data.ids as string[];
+  }
+
   createLedger(): DriveLedger {
     ensure(validId(this.folderId));
     const key = 'am-v2-high-water-' + this.folderId;
@@ -381,14 +390,7 @@ class GoogleDriveService {
         } catch { /* Without a local intent, a new session cannot finish an interrupted upload. */ }
       },
       readRaw: id => this.readRaw(id),
-      ids: async count => {
-        const response = await this.authenticatedFetch(
-          'https://www.googleapis.com/drive/v3/files/generateIds?space=drive&type=files&count=' + count, {cache:'no-store'});
-        if (!response.ok) throw Error('Cannot reserve Drive IDs');
-        const data = await response.json();
-        ensure(Array.isArray(data.ids) && data.ids.length === count && data.ids.every(validId));
-        return data.ids as string[];
-      },
+      ids: count => this.reserveIds(count),
       create: ({commit:c,encoded,digest}) => this.createContent(encoded,generationName(c.generation),c.id,bodyProperties(c,digest)),
       confirm: (c,link) => this.createContent(JSON.stringify(link),receiptName(c.generation),c.receipt,link),
       watermark: () => {
@@ -406,45 +408,151 @@ class GoogleDriveService {
     });
   }
 
+  private async planBackup(name: string, copy: ConfirmedLedger, content = copy.content,
+    generation = copy.generation, sourceHash = copy.bodySHA256): Promise<BackupPlan> {
+    const encoded = encodePortfolio(content);
+    return {
+      name, generation, content, encoded, digest:await sha256(encoded),
+      properties:{generation:String(generation),ledger:copy.ledgerId,sourceHash,jsonHash:await sha256(content)},
+    };
+  }
+
+  private async matchesBackup(row: DriveEntry, plan: BackupPlan) {
+    if (row.trashed || row.parents.length !== 1 || row.parents[0] !== this.folderId ||
+        !row.createdTime || !Number.isFinite(Date.parse(row.createdTime)) ||
+        (row.sha256Checksum && row.sha256Checksum !== plan.digest) ||
+        !Object.entries(plan.properties).every(([k,v])=>row.appProperties?.[k]===v)) return false;
+    const bytes = await this.readRaw(row.id);
+    // Treat a transient bad download as an error, not permission to upload another file.
+    ensure(await sha256(bytes) === plan.digest && decodePortfolio(new TextDecoder().decode(bytes)) === plan.content,
+      '백업 재조회 결과가 다릅니다. 파일을 보존했습니다. 연결과 백업 목록을 확인하세요.');
+    return true;
+  }
+
+  private async inspectBackup(name: string, id: string, plan: BackupPlan) {
+    const rows = await this.files(`name = '${name}' and trashed = false`);
+    const row = rows.find(f=>f.id===id && f.name===name);
+    ensure(row && await this.matchesBackup(row,plan),
+      '백업 위치·저장 번호·해시를 확인하지 못했습니다. 재접속해 다시 확인하세요.');
+    return row;
+  }
+
+  private async finishBackup(copy: ConfirmedLedger, plan: BackupPlan, staged: DriveEntry,
+    manual: boolean, outcome: BackupResult['outcome']): Promise<BackupResult> {
+    const {id} = staged;
+    await copy.recheck();
+    copy.assertLocal();
+    if (staged.name !== plan.name) {
+      ensure(staged.name === plan.name + '.pending');
+      const published = await this.authenticatedFetch(
+        `https://www.googleapis.com/drive/v3/files/${id}?supportsAllDrives=true&fields=id`,
+        {method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:plan.name})});
+      if (!published.ok || (await published.json()).id !== id) throw Error('Backup publication failed');
+    }
+    const done = await this.inspectBackup(plan.name,id,plan);
+    ensure(staged.headRevisionId===done.headRevisionId && staged.createdTime===done.createdTime && done.createdTime,
+      '백업이 확인 중 변경되었습니다. 기존 사본을 보존했습니다.');
+    await copy.recheck();
+    copy.assertLocal();
+    return {fileId:id,at:new Date(done.createdTime).toISOString(),generation:plan.generation,manual,outcome};
+  }
+
+  private async uploadBackup(copy: ConfirmedLedger, plan: BackupPlan, id?: string) {
+    const pending = plan.name + '.pending';
+    await copy.recheck();
+    copy.assertLocal();
+    const uploaded = await this.createContent(plan.encoded,pending,id,plan.properties);
+    const staged = await this.inspectBackup(pending,uploaded.id,plan);
+    ensure(!uploaded.headRevisionId || uploaded.headRevisionId===staged.headRevisionId);
+    return this.finishBackup(copy,plan,staged,!id,'created');
+  }
+
+  private async dailyBackup(date: string, copy: ConfirmedLedger): Promise<BackupResult> {
+    const key = 'am-auto-intent-v1-' + this.folderId + '-' + copy.ledgerId;
+    const stored = localStorage.getItem(key);
+    const intent: AutoBackupIntent | null = stored ? JSON.parse(stored) : null;
+    const validName = (name: string, day: string) => name.startsWith(COPY_PREFIX + day + '-') &&
+      /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}\.json$/i.test(name.slice(COPY_PREFIX.length+11));
+    if (intent) ensure(validId(intent.id) && /^\d{4}-\d{2}-\d{2}$/.test(intent.date) &&
+      validName(intent.name,intent.date) && Number.isSafeInteger(intent.generation) &&
+      /^[a-f0-9]{64}$/.test(intent.sourceHash),'백업 작업 기록을 확인할 수 없어 중단했습니다.');
+    const rows = await this.files(`name contains '${COPY_PREFIX}' and trashed = false`);
+    // Listing can lag behind a successful rename. Resolve the last known file first,
+    // even if a different, older staging file is already visible in the same folder.
+    if (intent?.date===date && !rows.some(f=>f.id===intent.id)) {
+      const exact = await this.files(`(name = '${intent.name}' or name = '${intent.name}.pending') and trashed = false`);
+      const known = exact.find(f=>f.id===intent.id);
+      if (known) rows.push(known);
+    }
+    const candidates = rows.filter(f=>f.appProperties?.ledger===copy.ledgerId)
+      .sort((a,b)=>(b.createdTime ?? '').localeCompare(a.createdTime ?? ''));
+    const recover = async (day: string) => {
+      // A confirmed daily file takes precedence over any leftover staging file.
+      for (const pending of [false,true]) {
+        for (const row of candidates) {
+          if (row.name.endsWith('.pending')!==pending) continue;
+          const name = row.name.replace(/\.pending$/,'');
+          if (!validName(name,day)) continue;
+          const sourceHash = row.appProperties?.sourceHash;
+          const generation = Number(row.appProperties?.generation);
+          if (!sourceHash || !Number.isSafeInteger(generation)) continue;
+          if (pending && (generation!==copy.generation || sourceHash!==copy.bodySHA256)) continue;
+          if (pending && intent?.date===day && row.id!==intent.id && !rows.some(f=>f.id===intent.id)) continue;
+          const content = await copy.sourceAt(generation,sourceHash);
+          if (!content) continue;
+          const plan = await this.planBackup(name,copy,content,generation,sourceHash);
+          if (!await this.matchesBackup(row,plan)) continue;
+          if (day===date) {
+            // Also remember a validated pre-upgrade file before resuming its rename.
+            const known: AutoBackupIntent = {id:row.id,name,date,generation,sourceHash};
+            localStorage.setItem(key,JSON.stringify(known));
+          }
+          return this.finishBackup(copy,plan,row,false,pending?'resumed':'verified');
+        }
+      }
+    };
+    if (intent && intent.date < date && candidates.some(f=>f.id===intent.id && f.name===intent.name+'.pending')) {
+      await recover(intent.date);
+    }
+    const existing = await recover(date);
+    if (existing) return existing;
+    const previous = intent?.date===date ? intent : null;
+    let next: AutoBackupIntent;
+    if (previous && !rows.some(f=>f.id===previous.id)) {
+      // Lost response or delayed listing. A replay can only create the original reserved ID.
+      ensure(previous.generation===copy.generation && previous.sourceHash===copy.bodySHA256,
+        '이전 백업의 전송 결과를 확인 중입니다. 재접속해 확인하세요.');
+      next = previous;
+    } else {
+      const [id] = await this.reserveIds(1);
+      ensure(validId(id));
+      next = {id,name:COPY_PREFIX + date + '-' + crypto.randomUUID() + '.json',
+        date,generation:copy.generation,sourceHash:copy.bodySHA256};
+      localStorage.setItem(key,JSON.stringify(next));
+    }
+    const plan = await this.planBackup(next.name,copy);
+    try {
+      return await this.uploadBackup(copy,plan,next.id);
+    } catch (error) {
+      if (!(error instanceof OccupiedId)) throw error;
+      // The first POST won. Never fall back to another ID if the result is still invisible.
+      const found = await this.files(`(name = '${plan.name}' or name = '${plan.name}.pending') and trashed = false`);
+      const row = found.find(f=>f.id===next.id);
+      ensure(row && await this.matchesBackup(row,plan),'백업 전송 결과를 확인하지 못했습니다. 재접속해 확인하세요.');
+      return this.finishBackup(copy,plan,row,false,row.name===plan.name?'verified':'resumed');
+    }
+  }
+
   async createBackup(date: string, copy: ConfirmedLedger, manual: boolean): Promise<BackupResult> {
-    ensure(/^\d{4}-\d{2}-\d{2}$/.test(date));
-    const name = (manual ? MANUAL_PREFIX : COPY_PREFIX) + date + '-' + crypto.randomUUID() + '.json';
-    const pending = name + '.pending';
-    const body = encodePortfolio(copy.content);
-    const properties = {
-      generation:String(copy.generation), ledger:copy.ledgerId,
-      sourceHash:copy.bodySHA256, jsonHash:await sha256(copy.content),
-    };
-    const digest = await sha256(body);
-    await copy.recheck();
-    copy.assertLocal();
-    const uploaded = await this.createContent(body,pending,undefined,properties);
-    const id = uploaded.id;
-    const inspect = async (expected: string) => {
-      const rows = await this.files(`name = '${expected}' and trashed = false`);
-      const row = rows.find(f=>f.id===id);
-      ensure(row && !row.trashed && row.name===expected && row.createdTime &&
-        Number.isFinite(Date.parse(row.createdTime)) && (!row.sha256Checksum || row.sha256Checksum===digest) &&
-        (!uploaded.headRevisionId || row.headRevisionId===uploaded.headRevisionId) &&
-        Object.entries(properties).every(([k,v])=>row.appProperties?.[k]===v),
-        '백업 위치·저장 번호·해시 검증에 실패했습니다. 백업 목록과 연결을 확인하세요.');
-      return row;
-    };
-    const staged = await inspect(pending);
-    const bytes = await this.readRaw(id);
-    ensure(await sha256(bytes)===digest && decodePortfolio(new TextDecoder().decode(bytes))===copy.content,
-      '백업의 재조회 내용이 달라 완료하지 않았습니다. 이전 백업을 유지하고 다시 확인하세요.');
-    await copy.recheck();
-    copy.assertLocal();
-    // Only publish this request's verified new object. Never replace an existing backup.
-    const published = await this.authenticatedFetch(
-      `https://www.googleapis.com/drive/v3/files/${id}?supportsAllDrives=true&fields=id`,
-      {method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({name})});
-    if (!published.ok || (await published.json()).id !== id) throw Error('Backup publication failed');
-    const done = await inspect(name);
-    ensure(staged.headRevisionId===done.headRevisionId && staged.createdTime===done.createdTime &&
-      done.createdTime && await this.readContent(id)===copy.content,'백업 확인을 마치지 못했습니다. 이전 백업과 새 사본을 대조하세요.');
-    return {fileId:id,at:new Date(done.createdTime).toISOString(),generation:copy.generation,manual};
+    ensure(/^\d{4}-\d{2}-\d{2}$/.test(date) && validId(copy.ledgerId) && validId(this.folderId));
+    if (manual) {
+      const name = MANUAL_PREFIX + date + '-' + crypto.randomUUID() + '.json';
+      return this.uploadBackup(copy,await this.planBackup(name,copy));
+    }
+    const run = () => this.dailyBackup(date,copy);
+    return globalThis.navigator?.locks
+      ? navigator.locks.request('am-auto-' + this.folderId + '-' + copy.ledgerId,run)
+      : run();
   }
   async listBackups() {
     const rows = await this.files(`(name contains '${COPY_PREFIX}' or name contains '${MANUAL_PREFIX}') and trashed = false`);

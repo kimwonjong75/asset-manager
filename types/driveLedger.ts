@@ -91,6 +91,7 @@ export interface ConfirmedLedger {
   checkedAt: string;
   bodySHA256: string;
   receiptSHA256: string;
+  sourceAt: (generation: number, bodyHash: string) => Promise<string | undefined>;
   recheck: () => Promise<void>;
   assertLocal: () => void;
 }
