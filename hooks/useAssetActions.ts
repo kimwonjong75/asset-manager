@@ -1,4 +1,4 @@
-import { accountKey, isForeignStock, recordTrade, validAccount } from '../utils/stockLedger';
+import { accountKey, recordTrade, usesStockLedger, validAccount } from '../utils/stockLedger';
 import type { FillEvidence } from '../types/stockTax';
 import { csvNumber, readTradeCsv } from '../utils/tradeCsv';
 import { useCallback, useRef, useState } from 'react';
@@ -80,7 +80,7 @@ export const useAssetActions = ({
         setError('매수일과 0보다 큰 수량·단가를 입력해 주세요.');
         return { ok: false, reason: 'invalid-fill' };
       }
-      if (isForeignStock(newAssetData.categoryId, newAssetData.exchange) && (!validAccount(newAssetData.taxAccount) || newAssetData.owner !== newAssetData.taxAccount.owner)) {
+      if (usesStockLedger(newAssetData) && (!validAccount(newAssetData.taxAccount) || newAssetData.owner !== newAssetData.taxAccount.owner)) {
         setError('해외주식은 실제 보유자와 증권사·계좌를 확인해 주세요.');
         return { ok: false, reason: 'invalid-fill' };
       }
@@ -159,7 +159,7 @@ export const useAssetActions = ({
         setError('같은 종목의 보유자와 기존 잔고를 확인해 주세요. 이미 보유 중이면 추가매수를 이용해 주세요.');
         return { ok: false, reason: 'conflicting-holding' };
       }
-      if (isForeignStock(finalNewAsset.categoryId, finalNewAsset.exchange) && finalNewAsset.currency !== newAssetData.currency) {
+      if (usesStockLedger(finalNewAsset) && finalNewAsset.currency !== newAssetData.currency) {
         setError('체결 통화와 종목 통화가 다릅니다.');
         return { ok: false, reason: 'invalid-fill' };
       }
@@ -279,11 +279,18 @@ export const useAssetActions = ({
       // A delayed edit must preserve a newly saved/armed strategy, and never copy it to another owner or ticker.
       const identityChanged = getAssetOwner(live) !== getAssetOwner(finalAsset) ||
         live.ticker !== finalAsset.ticker || live.exchange !== finalAsset.exchange || live.currency !== finalAsset.currency;
-      if ((finalAsset.taxAccount && (!validAccount(finalAsset.taxAccount) || finalAsset.taxAccount.owner !== finalAsset.owner)) ||
-          (live.taxAccount && (identityChanged || live.quantity !== finalAsset.quantity || live.categoryId !== finalAsset.categoryId ||
-            JSON.stringify(live.taxAccount) !== JSON.stringify(finalAsset.taxAccount))) ||
-          JSON.stringify(originalAsset.taxAccount) !== JSON.stringify(live.taxAccount)) {
-        setError('계좌가 연결된 잔고의 명의·종목·수량은 거래 증빙으로 정정해 주세요.');
+      if (JSON.stringify(originalAsset.taxAccount) !== JSON.stringify(live.taxAccount)) {
+        setError('편집 중 거래용 계좌가 변경됐습니다. 최신 잔고에서 다시 수정해 주세요.');
+        return;
+      }
+      // 자산 구분은 거래를 식별하는 값이 아니다. 계좌 입력은 사용자가 새로 지정할 때만 검증한다.
+      if (live.taxAccount && (identityChanged || live.owner !== finalAsset.owner || live.quantity !== finalAsset.quantity ||
+          JSON.stringify(live.taxAccount) !== JSON.stringify(finalAsset.taxAccount))) {
+        setError('거래용 계좌를 지정한 종목은 명의·계좌·티커·거래소·통화·수량을 직접 바꿀 수 없습니다.');
+        return;
+      }
+      if (!live.taxAccount && finalAsset.taxAccount && (!validAccount(finalAsset.taxAccount) || finalAsset.taxAccount.owner !== finalAsset.owner)) {
+        setError('거래용 계좌를 추가하려면 실제 명의와 증권사·계좌 별칭을 확인해 주세요.');
         return;
       }
       finalAsset.holdingPolicy = identityChanged ? undefined : live.holdingPolicy;
@@ -328,7 +335,7 @@ export const useAssetActions = ({
       return { ok: false, reason: 'asset-not-found' };
     }
 
-    if (isForeignStock(asset.categoryId, asset.exchange) && (!validAccount(asset.taxAccount) || asset.taxAccount.owner !== asset.owner)) {
+    if (usesStockLedger(asset) && (!validAccount(asset.taxAccount) || asset.taxAccount.owner !== asset.owner)) {
       setError('종목 수정에서 실제 보유자와 증권사·계좌를 먼저 확인해 주세요.');
       return { ok: false, reason: 'holding-unavailable' };
     }
@@ -352,7 +359,7 @@ export const useAssetActions = ({
     try {
       activeTrades.current.add(assetId);
       const finalSettlementCurrency = settlementCurrency || asset.currency;
-      if (isForeignStock(asset.categoryId, asset.exchange) && asset.currency !== finalSettlementCurrency) {
+      if (usesStockLedger(asset) && asset.currency !== finalSettlementCurrency) {
         setError('종목의 체결 통화가 다릅니다.');
         return { ok: false, reason: 'invalid-fill' };
       }
@@ -588,7 +595,7 @@ export const useAssetActions = ({
       return { ok: false, reason: 'asset-not-found' };
     }
 
-    if (isForeignStock(asset.categoryId, asset.exchange) && (!validAccount(asset.taxAccount) || asset.taxAccount.owner !== asset.owner)) {
+    if (usesStockLedger(asset) && (!validAccount(asset.taxAccount) || asset.taxAccount.owner !== asset.owner)) {
       setError('종목 수정에서 실제 보유자와 증권사·계좌를 먼저 확인해 주세요.');
       return { ok: false, reason: 'holding-unavailable' };
     }

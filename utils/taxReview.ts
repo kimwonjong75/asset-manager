@@ -2,7 +2,7 @@ import type { Asset, ExchangeRates, SellRecord } from '../types';
 import type { OwnerId } from '../types/owner';
 import type { AnnualPolicy, BrokerReport, Fraction, TaxAccount, TaxBook, TaxSale } from '../types/stockTax';
 import { annualTax, decimal, openTotals, positive, product, simulateFIFO, subtract, sumAmounts } from './stockAmounts';
-import { accountKey, activeEvents, isForeignStock, replayTax, securityKey } from './stockLedger';
+import { accountKey, activeEvents, isForeignStock, replayTax, securityKey, usesStockLedger, validAccount } from './stockLedger';
 import { applicableReports, reportAmounts } from './taxBook';
 import { computeSoldRecordPL } from './portfolioMetrics';
 
@@ -86,11 +86,11 @@ export function reviewStockTax(book: TaxBook, records: SellRecord[], owner: Owne
     annualTax(policy, year, total.netKRW) : null;
   const sheets = book.balances.filter(b => b.owner === owner).sort((a,b) => b.asOf.localeCompare(a.asOf) || b.version - a.version);
   const changes: Fraction[] = [];
-  const future = planned.filter(a => isForeignStock(a.categoryId, a.exchange) && (!a.owner || a.owner === owner));
+  const future = planned.filter(a => usesStockLedger(a) && (!a.owner || a.owner === owner));
   let canPlan = !stale && !!future.length;
   for (const asset of future) {
     const account = asset.taxAccount;
-    if (!account || account.owner !== owner) { canPlan = false; continue; }
+    if (!validAccount(account) || account.owner !== owner) { canPlan = false; continue; }
     const key = securityKey({ ...account, market: asset.exchange, ticker: asset.ticker, currency: asset.currency });
     const open = replay.lots.filter(l => securityKey(l) === key && l.remaining !== '0');
     const amount = open.reduce((n, l) => n + Number(l.remaining), 0);

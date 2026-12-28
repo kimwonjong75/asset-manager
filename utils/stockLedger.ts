@@ -10,6 +10,12 @@ export function isForeignStock(categoryId: number, exchange?: string) {
       /^(NASDAQ|NYSE|NYSE Arca|AMEX|NYSE American|NYSE MKT)$/i.test(exchange?.trim() ?? '')) return true;
   return isBaseType(categoryId, 'US_STOCK') || isBaseType(categoryId, 'FOREIGN_STOCK') || isBaseType(categoryId, 'OTHER_FOREIGN_STOCK');
 }
+
+// 자산 배분용 분류를 바꿔도 이미 계좌를 지정한 종목의 거래는 같은 원장에 이어 쓴다.
+export function usesStockLedger(asset: Pick<Asset, 'categoryId' | 'exchange' | 'taxAccount'>): boolean {
+  return !!asset.taxAccount || isForeignStock(asset.categoryId, asset.exchange);
+}
+
 export function validAccount(a?: TaxAccount): a is TaxAccount {
   return !!a && ALL_OWNERS.includes(a.owner) && !!a.broker?.trim() && !!a.account?.trim() && a.account !== '*' &&
     a.broker.trim() === a.broker && a.account.trim() === a.account && ['FIFO', 'unverified'].includes(a.method);
@@ -47,7 +53,7 @@ export function readTaxFields(form: FormData) {
 }
 
 export function recordTrade(book: TaxBook, asset: Asset, record: BuyRecord | SellRecord, evidence: FillEvidence = {}): TaxBook {
-  if (!isForeignStock(asset.categoryId, asset.exchange)) return book;
+  if (!usesStockLedger(asset)) return book;
   const account = asset.taxAccount;
   requireValue(asset.ticker?.trim() && asset.exchange?.trim(), '시장·종목 확인 필요');
   requireValue(validAccount(account) && account.owner === asset.owner, '해외주식 거래 계좌를 확인해 주세요.');

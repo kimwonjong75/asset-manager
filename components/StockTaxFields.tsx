@@ -1,18 +1,21 @@
 import { useState } from 'react';
 import { ALL_OWNERS, OWNER_LABELS } from '../types/owner';
 import type { TaxFieldsProps } from '../types/stockTax';
-import { isForeignStock } from '../utils/stockLedger';
+import { usesStockLedger } from '../utils/stockLedger';
 
 const field = 'block w-full rounded-md border border-gray-600 bg-gray-800 px-2 py-2 text-sm text-white mt-1';
 export function StockTaxFields({ categoryId, exchange, owner, bound, mode }: TaxFieldsProps) {
   const [link, setLink] = useState(false);
-  if (!isForeignStock(categoryId, exchange)) return null;
+  if (!usesStockLedger({ categoryId, exchange: exchange ?? '', taxAccount: bound })) return null;
   return <fieldset className="rounded-lg border border-gray-700 bg-gray-900/40 p-3 text-xs text-gray-300 space-y-3">
-    <legend className="px-1 font-medium text-white">해외주식 일반계좌</legend>
+    <legend className="px-1 font-medium text-white">해외주식 거래 기록용 계좌</legend>
+    {mode === 'edit' && <p className="text-gray-400">{bound
+      ? '자산 구분을 바꿔도 기존 계좌 정보와 거래 기록은 유지됩니다.'
+      : '자산 구분은 증권사나 계좌 정보를 입력하지 않아도 변경할 수 있습니다.'}</p>}
     {bound ? <p>{OWNER_LABELS[bound.owner]} · {bound.broker} · {bound.account}</p> :
-      mode === 'fill' ? <p className="text-warning">종목 수정에서 실제 명의와 계좌를 먼저 연결해 주세요.</p> :
+      mode === 'fill' ? <p className="text-warning">종목 수정에서 거래 기록에 쓸 명의와 증권사·계좌 별칭을 먼저 입력해 주세요.</p> :
       <>
-        {mode === 'edit' && <label><input type="checkbox" checked={link} onChange={e => setLink(e.target.checked)} /> 앞으로의 체결에 계좌 연결</label>}
+        {mode === 'edit' && <label><input type="checkbox" checked={link} onChange={e => setLink(e.target.checked)} /> 앞으로의 매매에 쓸 계좌 정보 입력 (선택)</label>}
         {(mode !== 'edit' || link) && <div className="grid grid-cols-2 gap-2">
           <label>실제 명의<select className={field} name="taxOwner" required defaultValue="">
             <option value="">선택</option>

@@ -5,6 +5,7 @@ import { encodePortfolio } from '../utils/portfolioCodec';
 import { parsePortfolioPayload } from '../utils/parsePortfolioPayload';
 import { reviewStockTax } from '../utils/taxReview';
 import { useAssetActions } from '../hooks/useAssetActions';
+import { StockTaxFields } from '../components/StockTaxFields';
 import { Currency, type Asset } from '../types';
 import { mergeSaveSnapshot, type PortfolioSaveSnapshot } from '../types/portfolioSave';
 import { DEFAULT_CATEGORY_STORE } from '../types/category';
@@ -102,6 +103,21 @@ try {
   const initial = await actions.handleAddAsset({ categoryId: 2, currency: Currency.USD, ticker: overseas.ticker, exchange: 'NASDAQ',
     owner: 'YUSEON', taxAccount: other, quantity: 1, purchasePrice: 100, purchaseDate: '2024-01-04', evidence }, overseas.id);
   assert(initial.ok);
+  renderToStaticMarkup(createElement(CaptureActions));
+  const beforeEdit = snapshot;
+  await actions.handleUpdateAsset({ ...initial.asset, categoryId: 5 });
+  const reclassified = snapshot.assets.find(a => a.id === initial.asset.id);
+  assert(reclassified);
+  assert.deepEqual(reclassified, { ...initial.asset, categoryId: 5, holdingPolicy: initial.asset.holdingPolicy });
+  assert.equal(snapshot.taxBook, beforeEdit.taxBook);
+  assert.equal(snapshot.buyHistory, beforeEdit.buyHistory);
+  assert.equal(snapshot.sellHistory, beforeEdit.sellHistory);
+  assert.equal(reviewStockTax(snapshot.taxBook, [], 'YUSEON', 2024, snapshot.exchangeRates, [reclassified]).planned, 1);
+  assert.match(renderToStaticMarkup(createElement(StockTaxFields, { ...reclassified, bound: other, mode: 'fill' })), /name="settled"/);
+  for (const change of [{ quantity: 2 }, { owner: 'WONJONG' as const }, { taxAccount: undefined }, { taxAccount: { ...other, account: 'three' } }]) {
+    await actions.handleUpdateAsset({ ...reclassified, ...change });
+  }
+  assert.equal(commits, 5, '자산 구분만 저장하고 거래 원장의 수량·명의·계좌 변경은 차단');
   const extra = await actions.handleConfirmBuyMore(initial.asset.id, 1, 200, '2024-01-05', undefined,
     { ...evidence, amountKRW: 300000, settlementDate: '2024-01-09' });
   assert(extra.ok);
@@ -116,7 +132,23 @@ try {
   assert.equal(reloaded.assets.find(a => a.id === overseas.id)?.quantity, 5);
   assert.equal(reviewStockTax(reloaded.taxBook, reloaded.sellHistory, 'WONJONG', 2024, snapshot.exchangeRates).ledger, null);
   assert.equal(reviewStockTax(reloaded.taxBook, reloaded.sellHistory, 'YUSEON', 2024, snapshot.exchangeRates).ledger?.netKRW, 129950);
-  assert.equal(commits, 6);
+  assert.equal(commits, 7);
+
+  const etf: Asset = { ...asset, ticker: '570A', exchange: 'TSE (도쿄)', currency: Currency.JPY, categoryId: 4, quantity: 5360 };
+  for (const taxAccount of [undefined, custodian, { ...custodian, broker: '' }]) {
+    const holding = { ...etf, taxAccount };
+    snapshot = { ...snapshot, assets: [holding] };
+    renderToStaticMarkup(createElement(CaptureActions));
+    const fields = renderToStaticMarkup(createElement(StockTaxFields, { ...holding, bound: taxAccount, mode: 'edit' }));
+    assert.doesNotMatch(fields, /name="tax(Broker|Account|Owner)"/);
+    if (!taxAccount) {
+      await actions.handleUpdateAsset({ ...holding, taxAccount: { ...custodian, broker: '' } });
+      assert.equal(snapshot.assets[0], holding, '새로 지정한 불완전한 계좌는 저장하지 않는다');
+    }
+    await actions.handleUpdateAsset({ ...holding, categoryId: 6 });
+    assert.deepEqual(snapshot.assets, [{ ...holding, categoryId: 6 }], '계좌 정보가 없거나 불완전해도 570A 자산 구분만 변경');
+  }
+  assert.equal(commits, 10);
 } finally {
   globalThis.fetch = before;
 }

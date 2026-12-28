@@ -77,7 +77,7 @@
 
 - `stockLedger`는 시장·티커 누락, `taxBook`은 선택된 다른 누계에 같은 매도 연결을 거부한다. `taxReview`와 `useTaxReview`는 중복·미상 ID 또는 정정 후 재대조를 안내한다. `TaxReview`에 계좌별 실제 배분과 정책을 표시한다. 각 거래 모달은 동일 경로의 `readTaxFields`를 쓴다.
 
-- `tests/holdingPolicyFillParity.ts`는 useAssetActions에서 계좌 누락 차단, 상대 보유자 첫 매수·추가매수·부분매도, 압축 복원 후 FIFO 손익과 잔고 보존까지 검증한다. `stockTaxParity`는 계좌의 정책 충돌이 이전 매수까지 미결로 표시되는지 확인한다.
+- `tests/holdingPolicyFillParity.ts`는 useAssetActions와 StockTaxFields에서 계좌 미입력·지정·정보 누락 시 570A의 자산 구분 수정, 불완전한 계좌 신규 입력 차단, 기존 명의·수량·계좌 보호, 분류 변경 후 예정 매도·증빙 입력과 원장 유지를 검사한다. 실제 체결 시 계좌 누락 차단, 상대 보유자의 첫 매수·추가매수·부분매도, 압축 복원 후 FIFO 손익과 잔고 보존도 검증한다. `stockTaxParity`는 계좌의 정책 충돌이 이전 매수까지 미결로 표시되는지 확인한다.
 
 - `utils/tradeCsv.sellCsv`와 `SellAnalyticsPage`는 매도 ID와 원가 상태를 내보내며 미결 수치는 비워 두고 차트에서 뺀다. `EditSellRecordModal`은 연결된 거래의 정정 안내를 제공한다. `taxRecovery`는 중복 자산 ID, `useTaxReview`는 뒤늦은 파일 응답을 차단한다. `stockTaxParity`에서 미결 내보내기와 CSV 재파싱을 검사한다.
 
@@ -93,7 +93,7 @@
 
 - `hooks/useTaxReview.ts`의 useTaxReview(planned)는 연도·명의 선택, 자료 미리보기와 로컬 새 사본 저장만 수행한다. `components/TaxReview.tsx`는 투자성과·원장·가계산·확정자료·잔고·재대조·미결과 선택 승인 화면이다. 검산용 조건은 명시적으로 켜야 한다.
 
-- `utils/taxReview.ts`의 koreanYear와 reviewStockTax(book, records, owner, year, rates, planned?, example?)는 국내 결제연도·납세자별로 누계와 미포함 원장을 구분한다. covers/investment/compareReport는 같은 범위의 매도 ID로만 투자성과를 대조한다. 미결·자료 이후 거래는 재대조 대상으로 표시하며 예정 손익은 계좌와 남은 원가가 검증될 때만 별도 계산한다.
+- `utils/taxReview.ts`의 koreanYear와 reviewStockTax(book, records, owner, year, rates, planned?, example?, duplicateCount=0)는 국내 결제연도·납세자별로 누계와 미포함 원장을 구분한다. covers/investment/compareReport는 같은 범위의 매도 ID로만 투자성과를 대조한다. 미결·자료 이후 거래는 재대조 대상으로 표시한다. 예정 매도는 usesStockLedger로 분류 변경 후에도 기존 계좌의 종목을 포함하며 validAccount와 남은 원가 검증을 통과해야 예정 손익을 계산한다.
 
 - `useAssetActions`의 편집 경로와 `priceService`는 환율 상한 초과 시 현재 환율 대체를 금지한다. `utils/portfolioCodec`은 두 JSON 최상위 유형을 인식한다. `utils/cleanupPlan.estimateForeignCapGainsTax`는 annualTax를 사용한다. `portfolioMetrics.computeSoldAssetsStats`의 unresolvedCount와 `dashboard/SoldAssetsStats`는 원가 미상 건을 설명하고 `SellAnalyticsPage`도 확인 원가만 합산한다.
 
@@ -101,9 +101,9 @@
 
 - `AddNewAssetModal`, `EditAssetModal`, `BuyMoreAssetModal`, `SellAssetModal`, `execution/TurtleHoldingsBuyModal`은 실제 명의·계좌와 증빙을 분리한다. 명의가 같은 다른 계좌는 신규 종목에서 등록하고 등록된 자산 ID로 개별 매매한다. `useAssetActions`는 응답 후 시장·티커까지 재검사한다.
 
-- `components/StockTaxFields.tsx`는 `types/stockTax.ts`의 TaxFieldsProps로 신규·추가·매도·수정의 계좌와 증빙 입력을 구분한다. `utils/stockLedger.readTaxFields(form)`은 명시한 수치만 원장 증빙으로 전달하며 미입력과 0원을 구분한다. 키움증권 외에는 선입선출 확인이 필요하다.
+- `components/StockTaxFields.tsx`는 `types/stockTax.ts`의 TaxFieldsProps로 신규·추가·매도·수정의 계좌와 증빙 입력을 구분한다. usesStockLedger 기준으로 분류 변경 후에도 기존 거래용 계좌와 체결 증빙 입력을 표시한다. 수정 화면은 계좌가 없으면 선택한 경우에만 계좌 입력란을 열고, 있으면 기존 정보 보존을 안내한다. `utils/stockLedger.readTaxFields(form)`은 명시한 수치만 원장 증빙으로 전달하며 미입력과 0원을 구분한다. 키움증권 외에는 선입선출 확인이 필요하다.
 
-- `hooks/useAssetActions.ts`의 handleAddAsset/handleConfirmBuyMore/handleConfirmSell은 명의와 증권사·계좌를 확인하고 체결, 보유분, taxBook을 같은 패치로 반영한다. handleUpdateAsset은 연결 계좌의 교체를 거부하며 증빙 연결 매도는 정정 자료로만 수정한다. handleCsvFileUpload는 잔고만 등록하며 원장 계좌를 자동 지정하지 않는다. 기본 보유자 표시는 세무 귀속에 사용하지 않는다.
+- `hooks/useAssetActions.ts`의 handleAddAsset/handleConfirmBuyMore/handleConfirmSell은 usesStockLedger 대상의 명의와 증권사·계좌를 확인하고 체결, 보유분, taxBook을 같은 패치로 반영한다. handleUpdateAsset(updatedAsset)는 계좌 정보 없이 자산 구분을 변경할 수 있고 기존 계좌와 거래 이력을 보존한다. 새로 지정하는 계좌만 입력값을 검증한다. 편집 중 계좌 변경이나 기존 계좌의 교체·삭제, 해당 잔고의 명의·티커·거래소·통화·수량 변경은 거부한다. 증빙 연결 매도는 정정 자료로만 수정한다. handleCsvFileUpload는 잔고만 등록하며 원장 계좌를 자동 지정하지 않는다. 기본 보유자 표시는 세무 귀속에 사용하지 않는다.
 
 - `utils/tradeCsv.ts`의 readTradeCsv/csvNumber는 BOM·인용부호·쉼표·부호·통화 단위를 검증한다. `services/priceService.ts`의 fetchHistoricalExchangeRate는 실패 시 거래 저장을 중단하고 동일 통화만 1을 쓴다. `types/index.ts`의 NewAssetForm, `types/store.ts`, `types/turtleHoldingsActions.ts`, `hooks/useOwnerTrade.ts`와 `PortfolioContext.tsx`는 수동 매매·터틀 재진입에 계좌와 선택 체결 증빙을 전달한다.
 
@@ -115,7 +115,7 @@
 
 - `scripts/checkStockTax.ts <입력> <시나리오별 수량 JSON> <신규 출력>`은 원화 명세·잔고·매도 시나리오를 공용 계산기로 독립 출력한다. 검산 자료는 저장소 외부에서만 사용한다.
 
-- `utils/stockLedger.ts`의 isForeignStock/validAccount/accountKey/securityKey는 일반 해외주식과 원장 범위를 검사한다. recordTrade(book,asset,record,evidence?)는 체결을 연결하고 activeEvents는 원천 행 중복·정정 체인을 검증한다. replayTax(events)는 선입선출 잔고·매도 배분·미결을 재구성한다. settlement/consume/applyEvent/order는 원화 우선, 마지막 잔차, 기업행사와 동일일 순서를 처리한다. 불확실한 건 이후 해당 종목의 배분을 중단한다.
+- `utils/stockLedger.ts`의 isForeignStock/validAccount/accountKey/securityKey는 일반 해외주식과 원장 범위를 검사한다. usesStockLedger(asset)는 taxAccount가 있거나 isForeignStock(categoryId, exchange)에 해당하면 true다. recordTrade(book,asset,record,evidence?)는 이 기준으로 자산 구분 변경 후에도 기존 계좌의 체결을 이어 기록하고 명의·계좌 유효성을 확인한다. activeEvents는 원천 행 중복·정정 체인을 검증한다. replayTax(events)는 선입선출 잔고·매도 배분·미결을 재구성한다. settlement/consume/applyEvent/order는 원화 우선, 마지막 잔차, 기업행사와 동일일 순서를 처리한다. 불확실한 건 이후 해당 종목의 배분을 중단한다.
 
 - `utils/stockAmounts.ts`의 decimal/positive/add/subtract/product/divide/decimalString/won은 정수 비율로 계산한다. day, money, requireValue는 입력을 검증한다. amounts/sumAmounts는 비용을 한 번만 차감한다. legacyAmounts/compareSales는 합산 뒤 원 단위 반올림한다. openTotals는 외화 표시차 0.001까지 허용하며 simulateFIFO는 잔고 총액을 안분하고 annualTax(policy, year, realized, changes)는 시나리오 전체를 반올림한 뒤 한 사람에게 한 번 공제한다.
 
