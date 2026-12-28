@@ -37,7 +37,8 @@ let itemFor: (ticker: string) => Record<string, unknown> = t => ({ ticker: t, pr
   return { ok: true, status: 200, text: async () => body };
 };
 
-const { fetchBatchAssetPrices, PRICE_CHUNK_CONCURRENCY } = await import('../services/priceService');
+const { fetchBatchAssetPrices, fetchAssetData, PRICE_CHUNK_CONCURRENCY } = await import('../services/priceService');
+const { convertTickerForAPI } = await import('../services/historicalPriceService');
 
 function reset(): void {
   calls = []; inFlightNow = 0; maxInFlight = 0; failPlan = new Map();
@@ -127,6 +128,35 @@ check('동시성 상수 = 2', PRICE_CHUNK_CONCURRENCY, 2);
   itemFor = t => ({ ticker: t, price: 198700, prev_close: 187000, currency: 'KRW' });
   const map2 = await fetchBatchAssetPrices([{ ticker: '005930', exchange: 'KRX', id: 'a1' }], { retryDelayMs: 0 });
   check('(f) changeRate 계산값', map2.get('a1')?.changeRate, (198700 - 187000) / 187000);
+}
+
+// (g) 도쿄 종목의 저장 코드와 조회 코드가 달라도 차트·시세는 같은 종목을 가리킨다.
+{
+  reset();
+  const holding = { id: 'holding', ticker: '570A', exchange: '도쿄증권거래소' };
+  const watch = { id: 'watch', ticker: '570a.t', exchange: 'TSE (도쿄)' };
+  const other = { id: 'other', ticker: '570A', exchange: 'NASDAQ' };
+  check('(g) 도쿄 ETF 차트', convertTickerForAPI(holding.ticker, holding.exchange), '570A.T');
+  check('(g) 기존 접미사 유지', convertTickerForAPI(watch.ticker, watch.exchange), '570A.T');
+  check('(g) 숫자 4자리', convertTickerForAPI(' 8002 ', 'TYO'), '8002.T');
+  check('(g) 영문 거래소', convertTickerForAPI('570a', 'Tokyo Stock Exchange'), '570A.T');
+  check('(g) 타 거래소 같은 코드', convertTickerForAPI(other.ticker, other.exchange), '570A');
+  check('(g) 지수 유지', convertTickerForAPI('^N225', 'TSE'), '^N225');
+  check('(g) KRX 금 유지', convertTickerForAPI('M04020000', 'KRX 금시장'), 'KRX-GOLD');
+
+  itemFor = t => t === '570A.T'
+    ? { ticker: t, price: 904.3, prev_close: 904.5, date: '2026-12-28' }
+    : { ticker: t, error: 'Not Found' };
+  const map = await fetchBatchAssetPrices([holding, watch, other]);
+  check('(g) 도쿄 코드만 합쳐서 조회', calls[0].tickers, ['570A.T', '570A']);
+  check('(g) 보유분 응답 매칭', map.get(holding.id)?.priceOriginal, 904.3);
+  check('(g) 관심종목 응답 매칭', map.get(watch.id)?.priceOriginal, 904.3);
+  check('(g) 다른 거래소로 시세 전파 금지', map.get(other.id)?.isMocked, true);
+  const single = await fetchAssetData(holding);
+  check('(g) 단건 조회 코드', calls[1].tickers, ['570A.T']);
+  check('(g) 통화 누락 시 엔화', single.currency, Currency.JPY);
+  check('(g) 단건 거래일', single.quoteDate, '2026-12-28');
+  check('(g) 저장 코드 보존', holding.ticker, '570A');
 }
 
 if (fails.length > 0) {

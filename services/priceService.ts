@@ -6,7 +6,7 @@ import { AssetDataResult, PriceAPIResponse, PriceItem } from '../types/api';
 import { MAX_REASONABLE_EXCHANGE_RATES } from '../utils/portfolioMetrics';
 import { CLOUD_RUN_BASE_URL } from '../constants/api';
 import { createLogger } from '../utils/logger';
-import { resolveMarketCurrency } from '../utils/marketCurrency';
+import { resolveMarketCurrency, toQuoteTicker } from '../utils/marketCurrency';
 import { recordLoadRequest, loadTimingNow } from '../utils/loadTiming';
 
 const log = createLogger('priceService');
@@ -34,15 +34,17 @@ export async function fetchBatchAssetPrices(
   // 로깅: 요청 대상 확인
   log.debug(`Fetching prices for ${assets.length} assets...`);
 
-  // 전역 중복 티커 제거 (대문자 기준, 첫 등장 exchange 우선) — 같은 티커를 여러 자산/관심종목이 가져도 1회만 요청
-  const uniqueByTicker = new Map<string, { ticker: string; exchange: string }>();
+  // 요청과 응답에 같은 조회 코드를 사용한다. 저장 코드가 570A와 570A.T인 도쿄 자산도 한 번만 요청한다.
+  const assetsByTicker = new Map<string, typeof assets>();
   for (const a of assets) {
-    const reqTicker = String(a.ticker).toUpperCase();
-    if (!uniqueByTicker.has(reqTicker)) {
-      uniqueByTicker.set(reqTicker, { ticker: reqTicker, exchange: normalizeExchange(a.exchange) });
-    }
+    const reqTicker = toQuoteTicker(a.ticker, a.exchange);
+    const group = assetsByTicker.get(reqTicker);
+    if (group) group.push(a);
+    else assetsByTicker.set(reqTicker, [a]);
   }
-  const allRequests = Array.from(uniqueByTicker.values());
+  const allRequests = Array.from(assetsByTicker, ([ticker, group]) => ({
+    ticker, exchange: normalizeExchange(group[0].exchange),
+  }));
   const chunks: { ticker: string; exchange: string }[][] = [];
   for (let i = 0; i < allRequests.length; i += CHUNK_SIZE) chunks.push(allRequests.slice(i, i + CHUNK_SIZE));
 
@@ -90,7 +92,7 @@ export async function fetchBatchAssetPrices(
         const normalizedItemTicker = itemTicker.endsWith('-USD') ? itemTicker.replace(/-USD$/i, '') : itemTicker;
 
         // 동일 티커를 가진 모든 자산을 찾아 업데이트
-        const matchedAssets = assets.filter(a => a.ticker.toUpperCase() === normalizedItemTicker);
+        const matchedAssets = assetsByTicker.get(normalizedItemTicker) ?? [];
 
         matchedAssets.forEach(matched => {
             const priceOrig = toNumber(item.priceOriginal ?? item.price ?? item.close, 0);

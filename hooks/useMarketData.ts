@@ -10,7 +10,7 @@ import { fetchUpbitPricesBatch } from '../services/upbitService';
 import { fetchStockHistoricalPrices, fetchCryptoHistoricalPrices, isCryptoExchange } from '../services/historicalPriceService';
 import { createLogger } from '../utils/logger';
 import { saveLastKnownRates } from '../utils/exchangeRateCache';
-import { resolveMarketCurrency } from '../utils/marketCurrency';
+import { resolveMarketCurrency, toQuoteTicker } from '../utils/marketCurrency';
 
 const log = createLogger('MarketData');
 
@@ -28,7 +28,7 @@ interface UseMarketDataProps {
  */
 async function patchMissingPrevClose(
     priceMap: Map<string, AssetDataResult>,
-    items: { id: string; ticker: string }[],
+    items: { id: string; ticker: string; exchange: string }[],
 ): Promise<void> {
     const missingTickers: string[] = [];
     const tickerToIds = new Map<string, string[]>();
@@ -36,7 +36,7 @@ async function patchMissingPrevClose(
     for (const item of items) {
         const data = priceMap.get(item.id);
         if (data && !data.isMocked && data.changeRate === undefined && data.previousClosePrice <= 0 && data.priceOriginal > 0) {
-            const ticker = item.ticker.toUpperCase();
+            const ticker = toQuoteTicker(item.ticker, item.exchange);
             if (!tickerToIds.has(ticker)) {
                 tickerToIds.set(ticker, []);
                 missingTickers.push(ticker);
@@ -333,8 +333,9 @@ export const useMarketData = ({
             const todayStr = new Date().toISOString().slice(0, 10);
             const weekAgoStr = new Date(Date.now() - 7 * 86400000).toISOString().slice(0, 10);
             try {
-                const hist = await fetchStockHistoricalPrices([target.ticker.toUpperCase()], weekAgoStr, todayStr, { skipPriorityWait: true });
-                const tickerHist = hist[target.ticker.toUpperCase()];
+                const ticker = toQuoteTicker(target.ticker, target.exchange);
+                const hist = await fetchStockHistoricalPrices([ticker], weekAgoStr, todayStr, { skipPriorityWait: true });
+                const tickerHist = hist[ticker];
                 if (tickerHist?.data) {
                     const dates = Object.keys(tickerHist.data).sort();
                     for (let i = dates.length - 1; i >= 0; i--) {
@@ -379,7 +380,7 @@ export const useMarketData = ({
         oneYearAgo.setFullYear(oneYearAgo.getFullYear() - 1);
         const startDate = oneYearAgo.toISOString().slice(0, 10);
         const endDate = new Date().toISOString().slice(0, 10);
-        const generalTickers = [...new Set(generalItems.map(item => item.ticker.toUpperCase()))];
+        const generalTickers = [...new Set(generalItems.map(item => toQuoteTicker(item.ticker, item.exchange)))];
         const cryptoItems = upbitItems.filter(item => isCryptoExchange(item.exchange));
         const cryptoSymbols = [...new Set(cryptoItems.map(item => item.ticker))];
 
@@ -442,13 +443,14 @@ export const useMarketData = ({
             if (d && !d.isMocked) {
                 const currency = resolveMarketCurrency(item.exchange, d.currency, item.currency, item.ticker);
                 const newCurrent = currency === Currency.KRW ? d.priceKRW : d.priceOriginal;
-                const histHigh = histHighMap.get(item.ticker.toUpperCase()) || 0;
+                const ticker = toQuoteTicker(item.ticker, item.exchange);
+                const histHigh = histHighMap.get(ticker) || 0;
                 const newHighest = Math.max(item.highestPrice || 0, d.highestPrice || 0, histHigh, newCurrent);
                 let cr = d.changeRate;
                 let prevClose = d.previousClosePrice;
                 // 전일종가 보완 (해외종목)
                 if (cr === undefined && prevClose <= 0 && d.priceOriginal > 0) {
-                    const histPrev = prevCloseMap.get(item.ticker.toUpperCase());
+                    const histPrev = prevCloseMap.get(ticker);
                     if (histPrev && histPrev > 0) {
                         prevClose = histPrev;
                         cr = (d.priceOriginal - histPrev) / histPrev;

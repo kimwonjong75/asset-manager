@@ -6,6 +6,7 @@
 import { waitForPriceRefreshPriority } from '../utils/fetchPriority';
 import { CLOUD_RUN_BASE_URL } from '../constants/api';
 import { createLogger } from '../utils/logger';
+import { toQuoteTicker } from '../utils/marketCurrency';
 import { recordLoadRequest, loadTimingNow } from '../utils/loadTiming';
 
 const log = createLogger('HistoricalPrice');
@@ -187,6 +188,7 @@ export async function fetchExchangeRateHistory(
  * 티커 변환 함수
  * - 한국주식: 005930 → 005930 (FDR이 자동 처리)
  * - 미국주식: AAPL → AAPL (변환 없음)
+ * - 도쿄 주식·ETF: 570A → 570A.T
  * - KRX 금: KRX-GOLD (특수 처리)
  */
 export function convertTickerForAPI(
@@ -194,15 +196,8 @@ export function convertTickerForAPI(
   exchange: string,
   category?: string
 ): string {
-  const t = ticker.trim().toUpperCase();
-
-  // KRX 금시장 특수 처리
-  if (exchange.includes('KRX 금시장') || exchange.includes('금시장')) {
-    return 'KRX-GOLD';
-  }
-
-  // FinanceDataReader는 대부분의 티커를 자동으로 처리
-  return t;
+  if (exchange.includes('금시장')) return 'KRX-GOLD';
+  return toQuoteTicker(ticker, exchange);
 }
 
 /**

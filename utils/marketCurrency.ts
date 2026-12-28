@@ -6,6 +6,16 @@ export function isCryptoExchange(exchange: string | undefined): boolean {
   return ['upbit', 'bithumb', '주요 거래소 (종합)'].some(label => name.includes(label));
 }
 
+function isTokyoExchange(exchange: string): boolean {
+  return /도쿄|\b(?:TSE|TYO|TOKYO)\b/i.test(exchange);
+}
+
+/** 조회용 코드만 변환한다. 도쿄 단축코드는 두 번째·네 번째 자리에 영문자가 올 수 있다. */
+export function toQuoteTicker(ticker: string, exchange: string): string {
+  const code = ticker.trim().toUpperCase();
+  return /^\d[A-Z0-9]\d[A-Z0-9]$/.test(code) && isTokyoExchange(exchange) ? `${code}.T` : code;
+}
+
 /**
  * 거래소 문자열만으로 통화를 확정할 수 있는 시장을 판정한다.
  * HKEX처럼 Currency enum이 지원하지 않는 시장은 임의 통화로 치환하지 않는다.
@@ -33,7 +43,7 @@ export function inferCurrencyFromExchange(exchange: string | undefined): Currenc
     || normalized === 'ICE'
   ) return Currency.USD;
 
-  if (normalized.includes('TSE') || normalized.includes('도쿄')) return Currency.JPY;
+  if (isTokyoExchange(normalized)) return Currency.JPY;
   if (
     normalized.includes('SSE')
     || normalized.includes('SZSE')
