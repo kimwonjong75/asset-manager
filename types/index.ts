@@ -192,6 +192,8 @@ export interface BuyRecord {
 
 export interface SellTransaction {
   taxAccount?: import('./stockTax').TaxAccount;
+  /** 계좌 없는 부분 매도도 거래 당시 해외 상장 여부를 판별한다. */
+  exchange?: string;
   originalPurchasePrice?: number;
   originalPurchaseExchangeRate?: number;
   originalCurrency?: Currency;

@@ -169,6 +169,6 @@ export interface TaxFieldsProps {
   categoryId: number;
   owner?: OwnerId;
   bound?: TaxAccount;
-  mode: 'edit' | 'new' | 'fill';
+  mode: 'edit' | 'new' | 'fill' | 'sell';
 }
 export interface Fraction { n: bigint; d: bigint }

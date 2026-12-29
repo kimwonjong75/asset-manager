@@ -53,8 +53,9 @@ export function readTaxFields(form: FormData) {
 }
 
 export function recordTrade(book: TaxBook, asset: Asset, record: BuyRecord | SellRecord, evidence: FillEvidence = {}): TaxBook {
-  if (!usesStockLedger(asset)) return book;
   const account = asset.taxAccount;
+  // 계좌를 지정하지 않은 체결은 일반 매매 내역에만 남긴다.
+  if (!account) return book;
   requireValue(asset.ticker?.trim() && asset.exchange?.trim(), '시장·종목 확인 필요');
   requireValue(validAccount(account) && account.owner === asset.owner, '해외주식 거래 계좌를 확인해 주세요.');
   const buy = 'buyDate' in record;

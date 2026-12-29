@@ -1040,7 +1040,7 @@ export const PortfolioProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       // 렌더 클로저(watchlist/turtlePositions)가 stale일 수 있다(§8 stale 규약).
       recordTurtleSell: async (input: RecordTurtleSellInput): Promise<RecordTurtleSellOutcome> => {
         const result = await handleConfirmSell(input.assetId, input.sellQuantity, input.sellPrice,
-          input.sellDate, input.settlementCurrency, input.addToWatchlist, input.evidence);
+          input.sellDate, input.settlementCurrency, input.addToWatchlist, input.evidence, input.newTaxAccount);
         if (!result.ok) return result;
         return {
           ok: true, sellRecordId: result.sellRecordId, assetClosed: result.assetClosed, updatedAsset: result.updatedAsset,

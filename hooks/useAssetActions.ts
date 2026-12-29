@@ -1,5 +1,5 @@
 import { accountKey, recordTrade, usesStockLedger, validAccount } from '../utils/stockLedger';
-import type { FillEvidence } from '../types/stockTax';
+import type { FillEvidence, TaxAccount } from '../types/stockTax';
 import { csvNumber, readTradeCsv } from '../utils/tradeCsv';
 import { useCallback, useRef, useState } from 'react';
 import { Asset, AssetCategory, BulkUploadResult, Currency, ExchangeRates, NewAssetForm, SellRecord, WatchlistItem, normalizeExchange } from '../types';
@@ -80,7 +80,7 @@ export const useAssetActions = ({
         setError('매수일과 0보다 큰 수량·단가를 입력해 주세요.');
         return { ok: false, reason: 'invalid-fill' };
       }
-      if (usesStockLedger(newAssetData) && (!validAccount(newAssetData.taxAccount) || newAssetData.owner !== newAssetData.taxAccount.owner)) {
+      if (newAssetData.taxAccount && (!validAccount(newAssetData.taxAccount) || newAssetData.owner !== newAssetData.taxAccount.owner)) {
         setError('해외주식은 실제 보유자와 증권사·계좌를 확인해 주세요.');
         return { ok: false, reason: 'invalid-fill' };
       }
@@ -321,6 +321,7 @@ export const useAssetActions = ({
     settlementCurrency?: Currency,
     legacyWatch = false,
     evidence?: FillEvidence,
+    newTaxAccount?: TaxAccount,
   ): Promise<SellResult> => {
     if (!isSignedIn) {
       setError('Google Drive 로그인 후 매도를 기록할 수 있습니다.');
@@ -335,8 +336,17 @@ export const useAssetActions = ({
       return { ok: false, reason: 'asset-not-found' };
     }
 
-    if (usesStockLedger(asset) && (!validAccount(asset.taxAccount) || asset.taxAccount.owner !== asset.owner)) {
-      setError('종목 수정에서 실제 보유자와 증권사·계좌를 먼저 확인해 주세요.');
+    if (newTaxAccount) {
+      if (asset.taxAccount || !usesStockLedger(asset)) {
+        setError('계좌 등록 상태가 변경됐습니다. 최신 잔고에서 매도 화면을 다시 열어 주세요.');
+        return { ok: false, reason: 'holding-changed' };
+      }
+      if (!validAccount(newTaxAccount) || newTaxAccount.owner !== getAssetOwner(asset)) {
+        setError('매도한 계좌의 실제 명의와 증권사·계좌 별칭을 확인해 주세요.');
+        return { ok: false, reason: 'holding-unavailable' };
+      }
+    } else if (asset.taxAccount && (!validAccount(asset.taxAccount) || asset.taxAccount.owner !== asset.owner)) {
+      setError('등록된 계좌 정보가 불완전하거나 보유자와 계좌 명의가 일치하지 않습니다.');
       return { ok: false, reason: 'holding-unavailable' };
     }
     if (hasUnresolvedOwners(asset) || activeTrades.current.has(assetId)) {
@@ -375,21 +385,28 @@ export const useAssetActions = ({
       const snapshot = getSnapshot();
       const live = snapshot.assets.find(a => a.id === assetId);
       if (!live || hasUnresolvedOwners(live) || live.ticker !== asset.ticker || live.exchange !== asset.exchange ||
-          live.categoryId !== asset.categoryId || JSON.stringify(live.taxAccount) !== JSON.stringify(asset.taxAccount) || live.currency !== asset.currency || getAssetOwner(live) !== getAssetOwner(asset) || sellQuantity > live.quantity) {
+          live.categoryId !== asset.categoryId || JSON.stringify(live.taxAccount) !== JSON.stringify(asset.taxAccount) || live.currency !== asset.currency || live.owner !== asset.owner || sellQuantity > live.quantity) {
         setError('보유자 또는 매도 가능 수량이 변경됐습니다. 잔고를 확인해 주세요.');
         return { ok: false, reason: 'holding-changed' };
       }
+      // 명의를 직접 선택한 경우에만 계좌를 연결한다. 매도 실패 시 원래 잔고는 그대로 둔다.
+      const holding = newTaxAccount ? { ...live, owner: newTaxAccount.owner, taxAccount: newTaxAccount } : live;
+      if (newTaxAccount && snapshot.assets.some(a => a.id !== assetId && conflictsWithHolding(a, holding))) {
+        setError('같은 계좌에 이 종목의 잔고가 이미 있습니다. 매도할 잔고와 계좌를 확인해 주세요.');
+        return { ok: false, reason: 'holding-unavailable' };
+      }
       const mut = buildSellMutation({
-        asset: live, assets: snapshot.assets, sellHistory: snapshot.sellHistory,
+        asset: holding, assets: newTaxAccount ? snapshot.assets.map(a => a.id === assetId ? holding : a) : snapshot.assets,
+        sellHistory: snapshot.sellHistory,
         sellExchangeRate, sellPrice, sellQuantity, sellDate,
         settlementCurrency: finalSettlementCurrency,
         transactionId: crypto.randomUUID(),
       });
-      const holdingSale = mut.assetClosed ? afterFullHoldingSale(live, sellDate, mut.sellRecord.sellPriceOriginal ?? 0,
+      const holdingSale = mut.assetClosed ? afterFullHoldingSale(holding, sellDate, mut.sellRecord.sellPriceOriginal ?? 0,
         legacyWatch, snapshot.watchlist, snapshot.turtlePositions, () => crypto.randomUUID()) : undefined;
       commitPortfolioPatch({
         assets: mut.nextAssets, sellHistory: mut.nextSellHistory,
-        taxBook: recordTrade(snapshot.taxBook, live, mut.sellRecord, evidence),
+        taxBook: recordTrade(snapshot.taxBook, holding, mut.sellRecord, evidence),
         watchlist: holdingSale?.watchlist, turtlePositions: holdingSale?.turtlePositions,
       });
 
@@ -595,8 +612,8 @@ export const useAssetActions = ({
       return { ok: false, reason: 'asset-not-found' };
     }
 
-    if (usesStockLedger(asset) && (!validAccount(asset.taxAccount) || asset.taxAccount.owner !== asset.owner)) {
-      setError('종목 수정에서 실제 보유자와 증권사·계좌를 먼저 확인해 주세요.');
+    if (asset.taxAccount && (!validAccount(asset.taxAccount) || asset.taxAccount.owner !== asset.owner)) {
+      setError('등록된 계좌 정보가 불완전하거나 보유자와 계좌 명의가 일치하지 않습니다.');
       return { ok: false, reason: 'holding-unavailable' };
     }
     if (hasUnresolvedOwners(asset) || activeTrades.current.has(assetId)) {

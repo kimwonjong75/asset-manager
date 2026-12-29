@@ -6,6 +6,7 @@ import { parsePortfolioPayload } from '../utils/parsePortfolioPayload';
 import { reviewStockTax } from '../utils/taxReview';
 import { useAssetActions } from '../hooks/useAssetActions';
 import { StockTaxFields } from '../components/StockTaxFields';
+import { readTaxFields } from '../utils/stockLedger';
 import { Currency, type Asset } from '../types';
 import { mergeSaveSnapshot, type PortfolioSaveSnapshot } from '../types/portfolioSave';
 import { DEFAULT_CATEGORY_STORE } from '../types/category';
@@ -94,9 +95,7 @@ try {
   const custodian = { owner: 'WONJONG', broker: 'synthetic', account: 'one', method: 'FIFO' } as const;
   const overseas: Asset = { ...asset, currency: Currency.USD, exchange: 'NASDAQ', categoryId: 2,
     id: 'foreign', taxAccount: custodian, holdingPolicy: undefined };
-  snapshot = { ...snapshot, assets: [overseas, { ...overseas, id: 'unknown', taxAccount: undefined }] };
-  const unassigned = await actions.handleConfirmSell('unknown', 1, 150, '2024-01-02');
-  assert.equal(unassigned.ok, false);
+  snapshot = { ...snapshot, assets: [overseas] };
   const other = { ...custodian, owner: 'YUSEON' as const, account: 'two' };
   const evidence = { settlementDate: '2024-01-08', amountKRW: 120000, feeKRW: 0, taxKRW: 0, costsIncluded: false };
   globalThis.fetch = async () => new Response(JSON.stringify({ rate: 1200 }));
@@ -149,6 +148,112 @@ try {
     assert.deepEqual(snapshot.assets, [{ ...holding, categoryId: 6 }], '계좌 정보가 없거나 불완전해도 570A 자산 구분만 변경');
   }
   assert.equal(commits, 10);
+
+  const ewz: Asset = { ...overseas, id: 'ewz', ticker: 'EWZ', quantity: 400, taxAccount: undefined };
+  for (const mode of ['new', 'edit', 'sell', 'fill'] as const) {
+    const fields = renderToStaticMarkup(createElement(StockTaxFields, { ...ewz, mode }));
+    if (mode === 'fill') assert.equal(fields, '');
+    else assert.match(fields, /계좌 정보 입력 \(선택\)/);
+    assert.doesNotMatch(fields, /required|name="settled"|name="taxOwner"|먼저 입력/);
+  }
+  assert.doesNotMatch(renderToStaticMarkup(createElement(StockTaxFields, { ...ewz, mode: 'sell', bound: custodian })), /name="taxOwner"/);
+  assert.equal(renderToStaticMarkup(createElement(StockTaxFields, { ...asset, mode: 'sell' })), '');
+  const form = new FormData();
+  form.set('taxOwner', custodian.owner);
+  form.set('taxBroker', custodian.broker);
+  form.set('taxAccount', custodian.account);
+  form.set('taxMethod', custodian.method);
+  form.set('sourceRow', 'ewz-sale');
+  const input = readTaxFields(form);
+  assert.deepEqual(input.taxAccount, custodian);
+  const original = { ...snapshot, assets: [ewz] };
+  snapshot = original;
+  for (const account of [other, { ...custodian, broker: '' }]) {
+    const rejected = await actions.handleConfirmSell(ewz.id, 100, 30, date, Currency.USD, false, input.evidence, account);
+    assert.equal(rejected.ok, false);
+    assert.equal(snapshot, original);
+  }
+  const linked = { ...ewz, taxAccount: custodian };
+  snapshot = { ...original, assets: [ewz, { ...linked, id: 'duplicate' }] };
+  assert.equal((await actions.handleConfirmSell(ewz.id, 100, 30, date, Currency.USD, false, input.evidence, custodian)).ok, false);
+  snapshot = original;
+  const pending = actions.handleConfirmSell(ewz.id, 100, 30, date, Currency.USD, false, input.evidence, custodian);
+  snapshot = { ...original, assets: [linked] };
+  assert.deepEqual(await pending, { ok: false, reason: 'holding-changed' });
+  assert.equal(commits, 10);
+  snapshot = original;
+  const sale = await actions.handleConfirmSell(ewz.id, 100, 30, date, Currency.USD, false, input.evidence, input.taxAccount);
+  assert(sale.ok);
+  assert.equal(commits, 11);
+  assert.equal(snapshot.assets[0].quantity, 300);
+  assert.deepEqual(snapshot.assets[0].taxAccount, custodian);
+  assert.deepEqual(snapshot.assets[0].sellTransactions?.at(-1)?.taxAccount, custodian);
+  assert.deepEqual(snapshot.sellHistory.at(-1)?.taxAccount, custodian);
+  assert.equal(snapshot.taxBook.events.at(-1)?.sourceRow, 'ewz-sale');
+  assert.equal(snapshot.taxBook.events.at(-1)?.account, custodian.account);
+  assert.equal(snapshot.buyHistory, original.buyHistory);
+  const replacement = { ...custodian, account: 'different' };
+  assert.equal((await actions.handleConfirmSell(ewz.id, 300, 30, date, Currency.USD, false, undefined, replacement)).ok, false);
+  assert.equal((await actions.handleConfirmSell(ewz.id, 300, 30, date)).ok, true);
+  assert.equal(commits, 12);
+  assert.equal(snapshot.assets.length, 0);
+  assert.deepEqual(snapshot.sellHistory.at(-1)?.taxAccount, custodian);
+
+  snapshot = { ...original, assets: [{ ...ewz, owner: undefined }] };
+  const close = await actions.handleConfirmSell(ewz.id, 400, 30, date, Currency.USD, false, undefined, custodian);
+  assert(close.ok && close.assetClosed);
+  assert.equal(commits, 13);
+  assert.equal(snapshot.assets.length, 0);
+  assert.deepEqual(close.sellRecord.taxAccount, custodian);
+  assert.equal(snapshot.taxBook.events.at(-1)?.owner, custodian.owner);
+
+  // 계좌를 건너뛴 신규 매수 → 추가매수 → 부분·전량 매도. 기존 세무 자료는 변경하지 않는다.
+  const book = snapshot.taxBook;
+  const blank = readTaxFields(new FormData());
+  globalThis.fetch = async url => Response.json(String(url).endsWith('/exchange-rate')
+    ? { rate: 1200 } : [{ ticker: 'EWZ', currency: 'USD', price: 30.12 }]);
+  const order = { ...blank, categoryId: 2, currency: Currency.USD, ticker: ewz.ticker, exchange: ewz.exchange,
+    owner: ewz.owner, quantity: 300, purchasePrice: 36, purchaseDate: date };
+  assert.equal((await actions.handleAddAsset({ ...order, taxAccount: other })).ok, false);
+  const first = await actions.handleAddAsset(order);
+  assert(first.ok);
+  assert.equal(first.asset.taxAccount, undefined);
+  const more = await actions.handleConfirmBuyMore(first.assetId, 100, 32, date, undefined, blank.evidence);
+  assert(more.ok);
+  assert.equal(more.updatedAsset.quantity, 400);
+  assert.equal(more.updatedAsset.purchasePrice, 35);
+  assert.deepEqual(snapshot.buyHistory.slice(-2).map(r => [r.buyQuantity, r.taxAccount]), [[300, undefined], [100, undefined]]);
+  const trimmed = await actions.handleConfirmSell(first.assetId, 100, 30, date, Currency.USD, false, blank.evidence);
+  assert(trimmed.ok);
+  assert.equal(trimmed.updatedAsset?.quantity, 300);
+  assert.equal(trimmed.sellRecord.taxAccount, undefined);
+  const restored = parsePortfolioPayload(encodePortfolio(JSON.stringify(snapshot)));
+  assert.equal(restored.assets[0].quantity, 300);
+  assert.equal(restored.assets[0].taxAccount, undefined);
+  const soldOut = await actions.handleConfirmSell(first.assetId, 300, 31, date);
+  assert(soldOut.ok && soldOut.assetClosed);
+  assert.equal(snapshot.assets.length, 0);
+  assert.deepEqual(snapshot.sellHistory.slice(-2).map(r => [r.sellQuantity, r.owner, r.taxAccount]),
+    [[100, ewz.owner, undefined], [300, ewz.owner, undefined]]);
+  assert.equal(snapshot.taxBook, book);
+  assert.equal(commits, 17);
+  const priorReview = reviewStockTax(book, [], 'WONJONG', 2026, snapshot.exchangeRates);
+  const pendingReview = reviewStockTax(book, [trimmed.sellRecord, soldOut.sellRecord], 'WONJONG', 2026, snapshot.exchangeRates);
+  assert.equal(pendingReview.unresolved, priorReview.unresolved + 2);
+  assert.equal(pendingReview.ledger, null);
+  assert.equal(reviewStockTax(book, [{ ...trimmed.sellRecord, categoryId: 7 }], 'WONJONG', 2026, snapshot.exchangeRates).unresolved, priorReview.unresolved + 1);
+
+  snapshot = { ...original, assets: [{ ...ewz, owner: undefined }] };
+  const legacy = await actions.handleConfirmSell(ewz.id, 400, 30, date);
+  assert(legacy.ok && legacy.assetClosed);
+  assert.equal(snapshot.taxBook, original.taxBook);
+  for (const taxAccount of [other, { ...custodian, broker: '' }]) {
+    const invalid = { ...original, assets: [{ ...ewz, taxAccount }] };
+    snapshot = invalid;
+    assert.equal((await actions.handleConfirmSell(ewz.id, 100, 30, date)).ok, false);
+    assert.equal((await actions.handleConfirmBuyMore(ewz.id, 100, 30, date)).ok, false);
+    assert.equal(snapshot, invalid);
+  }
 } finally {
   globalThis.fetch = before;
 }

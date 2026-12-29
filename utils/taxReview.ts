@@ -59,7 +59,7 @@ export function reviewStockTax(book: TaxBook, records: SellRecord[], owner: Owne
     sameYear(e.settlementDate ?? e.tradeDate) || (!e.settlementDate && Number(e.tradeDate.slice(0, 4)) === year - 1)));
   const incomplete = pending.filter(({event}) => event.kind === 'sell' && !reports.some(r => covers(r, event)));
   const references = new Set(book.comparisons?.filter(s => s.year === year).flatMap(s => s.rows.map(row => row.recordId)));
-  const unknown = records.filter(r => (isForeignStock(r.categoryId, r.closedHolding?.exchange) || !!r.taxAccount || references.has(r.id)) && !comparisons.has(r.id) &&
+  const unknown = records.filter(r => (isForeignStock(r.categoryId, r.exchange ?? r.closedHolding?.exchange) || !!r.taxAccount || references.has(r.id)) && !comparisons.has(r.id) &&
     !book.events.some(e => e.recordId === r.id) && (!r.owner || r.owner === owner) &&
     (sameYear(r.sellDate) || r.sellDate?.startsWith(String(year - 1) + '-12')));
   const warnings = [...pending.map(i => i.event.ticker + ' · ' + i.reason),
@@ -75,7 +75,7 @@ export function reviewStockTax(book: TaxBook, records: SellRecord[], owner: Owne
   });
   const selected = [...covered.map(c => c.total), ...ledger];
   const total = selected.length ? sumAmounts(selected) : null;
-  const missingIds = records.filter(r => !r.id && (isForeignStock(r.categoryId, r.closedHolding?.exchange) || !!r.taxAccount) && (!r.owner || r.owner === owner));
+  const missingIds = records.filter(r => !r.id && (isForeignStock(r.categoryId, r.exchange ?? r.closedHolding?.exchange) || !!r.taxAccount) && (!r.owner || r.owner === owner));
   const invalidIds = duplicateCount + missingIds.length;
   if (invalidIds) warnings.push('매도 원거래 ID 누락·중복 ' + invalidIds + '건');
   const policy = book.policies.find(p => p.year === year) ?? example;

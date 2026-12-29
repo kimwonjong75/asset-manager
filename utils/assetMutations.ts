@@ -46,6 +46,7 @@ export function buildSellMutation(input: SellMutationInput): SellMutationResult 
     id: transactionId,
     owner: getAssetOwner(asset),
     taxAccount: asset.taxAccount,
+    exchange: asset.exchange,
     quantityUnit: getOwnerQuantityUnit(asset),
     sellDate,
     originalPurchasePrice: asset.purchasePrice,

@@ -30,6 +30,8 @@ export interface HoldingSaleTransition extends HoldingSaleOutcome {
 
 export interface RecordTurtleSellInput {
   evidence?: import('./stockTax').FillEvidence;
+  /** 수동 매도에서 미등록 계좌를 사용자가 직접 확인한 경우에만 전달한다. */
+  newTaxAccount?: import('./stockTax').TaxAccount;
   assetId: string;
   sellQuantity: number;
   /** 결제 통화 기준 단가(confirmSell과 동일 인자) */
