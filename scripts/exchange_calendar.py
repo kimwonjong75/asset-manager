@@ -113,27 +113,48 @@ def parse_nyse(source):
     return result
 
 
-def refresh(calendar, today):
+def seoul_year(year):
+    # Read the same service URL as the web app. No user holdings or credentials are sent.
+    config = (OUTPUT.parent / "api.ts").read_text(encoding="utf-8")
+    url = re.search(r"CLOUD_RUN_BASE_URL\s*=.*?['\"](https://[a-z0-9.-]+\.run\.app)['\"]", config, re.S)
+    if not url:
+        raise ValueError("missing calendar service")
+    response = requests.get(url[1] + "/krx-calendar", params={"year": year}, timeout=25)
+    response.raise_for_status()
+    return parse_krx(response.json(), year)
+
+
+def refresh(calendar, today, use_seoul=False):
     year = today.year
     month = today.isoformat()[:7]
     confirmed = calendar.setdefault("verifiedMonth", {})
     fetched = {"kr": [], "us": []}
+    pending = list(range(year, year + 3))
+    if use_seoul:
+        for target in pending.copy():
+            try:
+                calendar["KR"][str(target)] = seoul_year(target)
+                fetched["kr"].append(str(target))
+                pending.remove(target)
+            except (requests.RequestException, ValueError, KeyError, TypeError) as exc:
+                print(f"::warning::KRX {target} Seoul service unavailable ({type(exc).__name__})")
     try:
         with requests.Session() as session:
             session.headers.update({"User-Agent": "Mozilla/5.0", "Referer": KRX + FORM})
-            session.get(KRX + FORM, timeout=12).raise_for_status()
+            if pending:
+                session.get(KRX + FORM, timeout=12).raise_for_status()
             session.headers.update({"X-Requested-With": "XMLHttpRequest", "Origin": KRX})
-            for target in range(year, year + 3):
+            for target in pending:
                 try:
                     calendar["KR"][str(target)] = krx_year(session, target)
                     fetched["kr"].append(str(target))
                     print(f"KRX {target}: {len(calendar['KR'][str(target)]['closed'])} holidays")
-                    if target == year:
-                        confirmed["KR"] = month
                 except (requests.RequestException, ValueError, KeyError, TypeError) as exc:
                     print(f"::warning::KRX {target} retained ({type(exc).__name__})")
     except requests.RequestException as exc:
         print(f"::warning::KRX unavailable ({type(exc).__name__})")
+    if str(year) in fetched["kr"]:
+        confirmed["KR"] = month
 
     try:
         response = requests.get(NYSE, timeout=15)
@@ -162,5 +183,6 @@ def refresh(calendar, today):
 
 
 if __name__ == "__main__":
-    snapshot = refresh(json.loads(OUTPUT.read_text(encoding="utf-8")), datetime.now(KST).date())
+    snapshot = refresh(json.loads(OUTPUT.read_text(encoding="utf-8")), datetime.now(KST).date(),
+                       use_seoul=os.getenv("GITHUB_ACTIONS") == "true")
     OUTPUT.write_text(json.dumps(snapshot, indent=2, sort_keys=True) + "\n", encoding="utf-8", newline="\n")

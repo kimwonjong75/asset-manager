@@ -255,6 +255,7 @@ asset-manager/
 | 경로 | 메서드 | 설명 |
 |------|--------|------|
 | `/` | POST | 주식/ETF 시세 조회 (FinanceDataReader) |
+| `/krx-calendar?year=YYYY` | GET | 한국거래소 공개 휴장일. 한국 시간 기준 올해부터 3개 연도만 조회하며 서버 인스턴스별로 6시간 캐시합니다. |
 | `/symbols` | GET | 종목 검색용 전체 목록(주식·ETF·코인, 키 불필요). 프런트가 1회 받아 클라이언트에서 필터링 |
 | `/upbit` | POST | 암호화폐 시세 조회 (Upbit API 프록시) |
 | `/history` | POST | 주식/ETF 과거 시세 (백필용) |

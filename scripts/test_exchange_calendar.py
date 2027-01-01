@@ -76,3 +76,16 @@ class CalendarTest(unittest.TestCase):
         got = ec.refresh(self.data, date(2028, 1, 1))
         self.assertEqual(got["KR"], prior_kr)
         self.assertEqual(got["US"]["2028"]["early"], ["2028-07-03", "2028-11-24"])
+
+    @patch.object(ec.requests, "get", side_effect=requests.Timeout)
+    @patch.object(ec.requests, "Session")
+    @patch.object(ec, "krx_year")
+    @patch.object(ec, "seoul_year")
+    def test_only_failed_year_retried(self, seoul, direct, session, nyse):
+        old = self.data["KR"].copy()
+        seoul.side_effect = [old["2027"], ValueError(), old["2029"]]
+        direct.return_value = old["2028"]
+        self.data["KR"] = {}
+        got = ec.refresh(self.data, date(2027, 1, 1), use_seoul=True)
+        self.assertEqual(got["KR"], {k: old[k] for k in ("2027", "2028", "2029")})
+        self.assertEqual([c.args[1] for c in direct.call_args_list], [2028])
