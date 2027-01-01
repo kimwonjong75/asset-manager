@@ -4,7 +4,7 @@
 //
 // 판정 우선순위: never(기록 없음) → market-open-stale(보유 시장 개장 중 30분 경과) →
 // closed-since-refresh(보유 시장 마감 확정 시각이 마지막 갱신 이후 지남) → fresh.
-import { isMarketOpen, lastSessionDate, closeConfirmTime, toKstParts, type MarketId } from './marketHours';
+import { isMarketHoliday, isMarketOpen, lastSessionDate, closeConfirmTime, toKstParts, type MarketId } from './marketHours';
 
 /** 마지막 시세 갱신 완료 시각(ISO) localStorage 키 — 자동/수동 갱신 경로 공용(RULES.md §8). */
 export const LAST_PRICE_REFRESH_AT_KEY = 'asset-manager-last-price-refresh-at-v2';
@@ -67,15 +67,8 @@ export function shouldRefreshPrices(input: ShouldRefreshPricesInput): ShouldRefr
   return { refresh: false, reason: 'fresh' };
 }
 
-/**
- * 기준 시각 한국어 라벨. 장중/마감 후 여부는 **KR 시장**을 기준으로 판단한다
- * (보유 시장 정보 없이 호출되는 표시 전용 함수라 단일 기준이 필요 — 한국 사용자
- * 앱의 "장중" 감각과 가장 가깝다). 예: '09-03 14:20 (장중)' / '09-02 마감 후' / '기준 시각 없음'.
- */
+/** 마지막 갱신 당시의 시장 상태. 한국 시각으로 날짜와 시간을 표시한다. */
 export function describeFreshness(lastRefreshAt: string | null, now: string): string {
-  // `now`는 현재 라벨 포맷(장중/마감 후)에는 쓰이지 않는다 — 라벨은 lastRefreshAt 시각 자체의
-  // 개장 상태만으로 정해진다. 호출부 시그니처 일관성(shouldRefreshPrices와 동일한 (때, 기준시각)
-  // 형태) 및 추후 "N일 전" 등 상대 표기 확장을 위해 인자로 유지한다.
   void now;
   if (!lastRefreshAt) return '기준 시각 없음';
   const ms = new Date(lastRefreshAt).getTime();
@@ -87,8 +80,16 @@ export function describeFreshness(lastRefreshAt: string | null, now: string): st
   const hh = String(p.hh).padStart(2, '0');
   const min = String(p.mm).padStart(2, '0');
 
-  if (isMarketOpen('KR', lastRefreshAt) || isMarketOpen('US', lastRefreshAt)) {
-    return `${mm}-${dd} ${hh}:${min} (장중)`;
+  const stamp = `${mm}-${dd} ${hh}:${min}`;
+  if (isMarketOpen('KR', lastRefreshAt)) return `${stamp} (장중)`;
+  // 한국 공휴일 새벽에도 전날 미국 정규장은 진행 중일 수 있다.
+  if (isMarketOpen('US', lastRefreshAt)) return `${stamp} (미국 장중)`;
+
+  const kr = isMarketHoliday('KR', lastRefreshAt);
+  const us = isMarketHoliday('US', lastRefreshAt);
+  if (kr || us) {
+    const market = kr && us ? '한·미' : kr ? '국내' : '미국';
+    return `${stamp} (${market} 휴장)`;
   }
   return `${mm}-${dd} 마감 후`;
 }

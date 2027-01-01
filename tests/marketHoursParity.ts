@@ -67,8 +67,8 @@ check('KR 일요일 → 직전 금요일', lastSessionDate('KR', '2026-09-06T03:
 // ════════════════════════════════════════════════════════════════════════════
 // 6. lastSessionDate — US (반환값은 ET 거래일=KST 세션 시작일과 동일)
 // ════════════════════════════════════════════════════════════════════════════
-check('US 월요일 개장 후 → 오늘(ET)', lastSessionDate('US', '2026-09-07T14:00:00.000Z'), '2026-09-07'); // ET 10:00 EDT
-check('US 월요일 개장 전 → 직전 금요일(ET)', lastSessionDate('US', '2026-09-07T12:00:00.000Z'), '2026-09-04'); // ET 08:00 EDT
+check('US 노동절 월요일 → 직전 금요일(ET)', lastSessionDate('US', '2026-09-07T14:00:00.000Z'), '2026-09-04'); // ET 10:00 EDT
+check('US 월요일 개장 전 → 직전 금요일(ET)', lastSessionDate('US', '2026-09-14T12:00:00.000Z'), '2026-09-11'); // ET 08:00 EDT
 check('US 토요일 → 직전 금요일(ET)', lastSessionDate('US', '2026-09-05T16:00:00.000Z'), '2026-09-04'); // ET 12:00 EDT
 
 // ════════════════════════════════════════════════════════════════════════════
@@ -82,13 +82,37 @@ check('CRYPTO 주말도 스킵 없음', lastSessionDate('CRYPTO', '2026-09-06T06
 // 8. closeConfirmTime
 // ════════════════════════════════════════════════════════════════════════════
 check('KR 마감 확정 15:40 KST', closeConfirmTime('KR', '2026-09-07'), '2026-09-07T06:40:00.000Z');
-check('US 마감 확정 16:40 ET(EDT, 서머타임 중)', closeConfirmTime('US', '2026-09-07'), '2026-09-07T20:40:00.000Z');
+check('US 마감 확정 16:40 ET(EDT, 서머타임 중)', closeConfirmTime('US', '2026-09-08'), '2026-09-08T20:40:00.000Z');
 check('US 마감 확정 — DST 시작 당일(2026-03-08, EDT 적용)', closeConfirmTime('US', '2026-03-08'), '2026-03-08T20:40:00.000Z');
 check('US 마감 확정 — DST 시작 전날(2026-03-07, EST)', closeConfirmTime('US', '2026-03-07'), '2026-03-07T21:40:00.000Z');
 check('US 마감 확정 — DST 종료 당일(2026-11-01, EST 복귀)', closeConfirmTime('US', '2026-11-01'), '2026-11-01T21:40:00.000Z');
 check('US 마감 확정 — DST 종료 전날(2026-10-31, EDT)', closeConfirmTime('US', '2026-10-31'), '2026-10-31T20:40:00.000Z');
 check('CRYPTO 마감 확정 = D+1 09:00 KST', closeConfirmTime('CRYPTO', '2026-09-07'), '2026-09-08T00:00:00.000Z');
 check('CRYPTO 마감 확정 — 월말 롤오버', closeConfirmTime('CRYPTO', '2026-09-30'), '2026-10-01T00:00:00.000Z');
+
+// 휴장일과 정규장 변경 경계
+for (const day of ['2026-06-03', '2026-10-05', '2026-12-31', '2027-01-01', '2027-02-09',
+  '2027-05-03', '2027-05-13', '2027-07-19', '2027-09-15', '2027-12-27', '2028-12-29']) {
+  check(`KR 휴장 ${day}`, isMarketOpen('KR', day + 'T06:06:00Z'), false);
+}
+for (const day of ['2026-07-03', '2026-09-07', '2027-01-01', '2027-01-18', '2027-03-26',
+  '2027-06-18', '2027-07-05', '2027-11-25', '2027-12-24', '2028-04-14', '2029-03-30']) {
+  check(`US 휴장 ${day}`, isMarketOpen('US', day + 'T15:00:00Z'), false);
+}
+check('KR 신정 전 거래일', lastSessionDate('KR', '2027-01-01T06:06:00Z'), '2026-12-30');
+check('KR 설 연휴 직전 거래일', lastSessionDate('KR', '2027-02-09T06:00:00Z'), '2027-02-05');
+check('KR 연초 09:59', isMarketOpen('KR', '2027-01-04T00:59:59Z'), false);
+check('KR 연초 개장 전 세션', lastSessionDate('KR', '2027-01-04T00:59:59Z'), '2026-12-30');
+check('KR 연초 10:00', isMarketOpen('KR', '2027-01-04T01:00:00Z'), true);
+check('KR 연초 세션', lastSessionDate('KR', '2027-01-04T01:00:00Z'), '2027-01-04');
+check('US 새해 KST 새벽은 전날 정규장', isMarketOpen('US', '2027-01-01T02:00:00+09:00'), true);
+check('US 신정 전 거래일', lastSessionDate('US', '2027-01-02T02:00:00+09:00'), '2026-12-31');
+check('US 2028 토요일 신정 전날 정상 개장', isMarketOpen('US', '2027-12-31T15:00:00Z'), true);
+check('US 조기 폐장 직전', isMarketOpen('US', '2027-11-26T17:59:59Z'), true);
+check('US 조기 폐장 시각', isMarketOpen('US', '2027-11-26T18:00:00Z'), false);
+check('US 조기 폐장 확정', closeConfirmTime('US', '2027-11-26'), '2027-11-26T18:40:00.000Z');
+check('US 서머타임 단축장', closeConfirmTime('US', '2028-07-03'), '2028-07-03T17:40:00.000Z');
+check('CRYPTO 신정도 거래', isMarketOpen('CRYPTO', '2027-01-01T06:06:00Z'), true);
 
 // ── 결과 ──
 if (fails.length) {

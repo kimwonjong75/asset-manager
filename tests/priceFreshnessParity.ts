@@ -55,8 +55,8 @@ check('CRYPTO 10분 경과 → fresh', shouldRefreshPrices({
 }), { refresh: false, reason: 'fresh' });
 
 check('KR·US 동시 보유 — KR 장외·US 개장중 40분 경과 → stale(US 기준)', shouldRefreshPrices({
-  lastRefreshAt: '2026-09-07T13:20:00.000Z',
-  now: '2026-09-07T14:00:00.000Z', // ET 2026-09-07 10:00 EDT(개장), KST 23:00(KR 장외)
+  lastRefreshAt: '2026-09-08T13:20:00.000Z',
+  now: '2026-09-08T14:00:00.000Z', // ET 2026-09-08 10:00 EDT(개장), KST 23:00(KR 장외)
   holdings: { hasKR: true, hasUS: true, hasCrypto: false },
 }), { refresh: true, reason: 'market-open-stale' });
 
@@ -101,6 +101,21 @@ check('잘못된 날짜', describeFreshness('not-a-date', '2026-09-07T00:00:00.0
 check('장중 라벨 — 스펙 예시 그대로', describeFreshness('2026-09-03T05:20:00.000Z', '2026-09-03T05:20:00.000Z'), '09-03 14:20 (장중)');
 check('마감 후 라벨 — 스펙 예시 그대로', describeFreshness('2026-09-02T10:00:00.000Z', '2026-09-02T10:00:00.000Z'), '09-02 마감 후');
 check('주말 마감 후 라벨', describeFreshness('2026-09-05T03:00:00.000Z', '2026-09-05T03:00:00.000Z'), '09-05 마감 후');
+
+const newYear = '2027-01-01T15:06:00+09:00';
+check('한·미 신정 15:06', describeFreshness(newYear, newYear), '01-01 15:06 (한·미 휴장)');
+check('국내 설 대체휴일', describeFreshness('2027-02-09T15:06:00+09:00', newYear), '02-09 15:06 (국내 휴장)');
+check('미국 추수감사절 KST 자정 이후', describeFreshness('2027-11-26T02:00:00+09:00', newYear), '11-26 02:00 (미국 휴장)');
+check('한국 새해 미국 전날 개장 우선', describeFreshness('2027-01-01T02:00:00+09:00', newYear), '01-01 02:00 (미국 장중)');
+check('국내 휴장 중 가짜 마감·장중 갱신 방지', shouldRefreshPrices({
+  lastRefreshAt: '2026-12-30T16:00:00+09:00', now: newYear, holdings: { ...NO_HOLD, hasKR: true },
+}), { refresh: false, reason: 'fresh' });
+check('미국 휴장 중 장중 갱신 방지', shouldRefreshPrices({
+  lastRefreshAt: '2027-01-01T09:00:00+09:00', now: '2027-01-02T02:00:00+09:00', holdings: { ...NO_HOLD, hasUS: true },
+}), { refresh: false, reason: 'fresh' });
+check('미국 단축장 종가 갱신', shouldRefreshPrices({
+  lastRefreshAt: '2027-11-26T17:50:00Z', now: '2027-11-26T18:40:00Z', holdings: { ...NO_HOLD, hasUS: true },
+}), { refresh: true, reason: 'closed-since-refresh' });
 
 // ── 결과 ──
 if (fails.length) {

@@ -46,9 +46,10 @@ import { getTabMeta, type AppTab } from './constants/tabMeta';
 import { isMoreMenuItemHidden, type MoreMenuItemId } from './constants/moreMenuVisibility';
 import { Bell, X } from 'lucide-react';
 
-// P4: 모바일 상단바는 공간이 좁아 `derived.priceFreshnessLabel`(예: '09-03 14:20 (장중)'/'09-02 마감 후')을
-// 전부 못 보여준다 — 시:분만 남기고, 없으면(마감 후·기준시각 없음) 원문을 짧게 자른다. 순수 표시 포맷팅.
+// 모바일에서도 휴장이 시각만으로 축약되지 않게 한다.
 function shortFreshnessLabel(label: string): string {
+  const holiday = label.match(/\(([^()]+ 휴장)\)$/);
+  if (holiday) return holiday[1];
   const timeMatch = label.match(/(\d{2}:\d{2})/);
   if (timeMatch) return timeMatch[1];
   return label.length > 5 ? label.slice(0, 5) : label;

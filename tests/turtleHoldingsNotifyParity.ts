@@ -462,8 +462,8 @@ console.log('10. [휴장일 중복 발송 방지] 세션 봉이 없으면 판정
   check('대조: 옛 경로는 휴장일에도 매도 후보를 만든다(버그)', oldHolidayCand?.signal, 'legacy-sell');
   check('대조: 옛 키는 휴장일 날짜로 달라져 hasSent 를 통과했다', `turtle|legacy|a1|legacy-sell|${SESSION_D}` !== `turtle|legacy|a1|legacy-sell|${SESSION_DM1}`, true);
 
-  // marketHours 는 공휴일을 모르므로 평일 휴장일도 세션 날짜가 된다 — 그래서 봉 존재 확인이 유일한 방어선이다.
-  check('lastSessionDate(KR) 는 2026-10-09(한글날, 휴장)도 세션으로 본다', lastSessionDate('KR', '2026-10-09T06:46:00Z'), '2026-10-09');
+  // 공식 휴장은 직전 거래일을 유지하고, 미등록 임시휴장과 공급 지연은 위의 봉 존재 확인으로 거른다.
+  check('한글날은 직전 세션과 같은 발송 키 사용', lastSessionDate('KR', '2026-10-09T06:46:00Z'), '2026-10-08');
 }
 
 // ════════════════════════════════════════════════════════════════════════════
@@ -525,7 +525,8 @@ console.log('12. [코인 closeCheck 진입] turtleCloseSessionDate — CRYPTO �
   check('lastSessionDate(CRYPTO) 불변: 09:00 KST → 09-07', lastSessionDate('CRYPTO', '2026-09-07T00:00:00.000Z'), '2026-09-07');
   // KR/US 는 lastSessionDate 그대로
   check('KR 불변', turtleCloseSessionDate('KR', '2026-09-07T01:00:00.000Z'), '2026-09-07');
-  check('US 불변', turtleCloseSessionDate('US', '2026-09-07T14:00:00.000Z'), '2026-09-07');
+  check('미국 노동절 직전 세션', turtleCloseSessionDate('US', '2026-09-07T14:00:00.000Z'), '2026-09-04');
+  check('미국 정상 거래일', turtleCloseSessionDate('US', '2026-09-08T14:00:00.000Z'), '2026-09-08');
 }
 
 // ════════════════════════════════════════════════════════════════════════════
