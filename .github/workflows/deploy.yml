@@ -5,6 +5,8 @@ on:
     branches:
       - main
   workflow_dispatch:
+  schedule:
+    - cron: '17 21 * * *' # 06:17 KST
 
 permissions:
   contents: read
@@ -16,15 +18,62 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  calendar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    permissions:
+      contents: read
+    outputs:
+      changed: ${{ steps.refresh.outputs.changed }}
+      parent: ${{ steps.refresh.outputs.parent }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install --only-binary=:all: requests==2.34.2 lxml==6.1.1
+      - run: python -m unittest discover -s scripts -p test_exchange_calendar.py
+      - name: Refresh KRX and NYSE
+        id: refresh
+        shell: bash
+        run: |
+          file=constants/exchangeCalendar.json
+          branch=refs/heads/exchange-calendar
+          parent=$(git ls-remote --heads origin "$branch" | cut -f1)
+          echo "parent=$parent" >> "$GITHUB_OUTPUT"
+          if [[ -n "$parent" ]]; then
+            git fetch --depth=1 origin "$branch"
+            git show "$parent:exchangeCalendar.json" > "$file"
+          fi
+          cp "$file" "$RUNNER_TEMP/previous.json"
+          python scripts/exchange_calendar.py
+          if [[ -z "$parent" ]] || ! cmp -s "$file" "$RUNNER_TEMP/previous.json"; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: KRX ${{ steps.refresh.outputs.kr }} · NYSE ${{ steps.refresh.outputs.us }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: exchange-calendar
+          path: constants/exchangeCalendar.json
+          retention-days: 7
+          if-no-files-found: error
+
   # 검문소 — 여기서 실패하면 build/deploy 가 아예 시작되지 않는다(배포 중단).
   # 승격 근거: ci.yml 의 동일 명령이 Ubuntu/Node 20 에서 2회 연속 성공(14f208e, 0127366).
   # 내용: 타입검사 + ESLint(신규 위반만) + tests/ 전수 자동발견. 약 1분.
   verify:
+    needs: calendar
+    if: github.event_name != 'schedule' || needs.calendar.outputs.changed == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: exchange-calendar
+          path: constants
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -45,6 +94,11 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - uses: actions/download-artifact@v4
+        with:
+          name: exchange-calendar
+          path: constants
+
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
@@ -60,7 +114,9 @@ jobs:
           echo "VITE_GOOGLE_CLIENT_ID=${{ secrets.VITE_GOOGLE_CLIENT_ID }}" >> .env
 
       - name: Build
-        run: npm run build
+        run: |
+          npm run build
+          cp constants/exchangeCalendar.json dist/
 
       - name: Setup Pages
         uses: actions/configure-pages@v4
@@ -80,3 +136,32 @@ jobs:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+
+  # Publish just the validated data after deployment. Never write to the source branch.
+  snapshot:
+    needs: [calendar, deploy]
+    if: github.ref == 'refs/heads/main' && needs.calendar.outputs.changed == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: exchange-calendar
+          path: constants
+      - name: Save verified calendar
+        env:
+          PARENT: ${{ needs.calendar.outputs.parent }}
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          parents=()
+          if [[ -n "$PARENT" ]]; then
+            git fetch --depth=1 origin refs/heads/exchange-calendar
+            parents=(-p "$PARENT")
+          fi
+          blob=$(git hash-object -w constants/exchangeCalendar.json)
+          tree=$(printf '100644 blob %s\texchangeCalendar.json\n' "$blob" | git mktree)
+          commit=$(git commit-tree "$tree" "${parents[@]}" -m "Refresh verified exchange calendar")
+          git push origin "$commit:refs/heads/exchange-calendar"

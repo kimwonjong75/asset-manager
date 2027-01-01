@@ -4,10 +4,12 @@
 // 모든 시간대 변환은 명시적 UTC 오프셋 산술로 한다: KST=UTC+9(DST 없음 상시),
 // 미국 동부는 DST 규칙에 따라 UTC-4(EDT)/UTC-5(EST)를 오간다.
 //
-// 주식은 거래소 현지의 정규장만 판정한다. 휴장·단축장 일정은 아래 연도별 표에서 관리한다.
+// 주식은 거래소 현지의 정규장만 판정한다. 휴장·단축장 일정은 빌드 시 검증된 거래소 일정을 사용한다.
 //
 // US DST 규칙: 3월 둘째 일요일 02:00(EST, UTC-5=UTC 07:00) 시작 →
 //              11월 첫째 일요일 02:00(EDT, UTC-4=UTC 06:00) 종료.
+
+import calendar from '../constants/exchangeCalendar.json';
 
 export type MarketId = 'KR' | 'US' | 'CRYPTO';
 
@@ -87,47 +89,26 @@ export function toKstParts(now: string | Date): { y: number; m: number; d: numbe
   return kstParts(toMs(now));
 }
 
-// 거래소 현지일. 주말은 별도 판정하고 대체공휴일·임시휴장일은 실제 쉬는 평일로 기록한다.
-// https://astro.kasi.re.kr/kor/life/post/calendarData?year=2027 (2028은 월력요항 발표 전 잠정)
-// https://kind.krx.co.kr/external/2026/12/17/000119/20261216003059/99303.htm
-// https://www.nyse.com/trade/hours-calendars
-// 매년 공지와 대조해 연장한다. 미등록 연도에도 고정일과 KRX 연말 휴장은 유지한다.
-const KR_CLOSURES = new Set([
-  '2025-01-27', '2025-01-28', '2025-01-29', '2025-01-30', '2025-03-03',
-  '2025-05-06', '2025-06-03', '2025-10-06', '2025-10-07', '2025-10-08',
-  '2026-02-16', '2026-02-17', '2026-02-18', '2026-03-02', '2026-05-25',
-  '2026-06-03', '2026-08-17', '2026-09-24', '2026-09-25', '2026-10-05',
-  '2027-02-08', '2027-02-09', '2027-05-03', '2027-05-13', '2027-07-19',
-  '2027-08-16', '2027-09-14', '2027-09-15', '2027-09-16', '2027-10-04',
-  '2027-10-11', '2027-12-27',
-  '2028-01-26', '2028-01-27', '2028-01-28', '2028-04-12', '2028-05-02',
-  '2028-10-02', '2028-10-04', '2028-10-05',
-]);
+// 거래소가 제공한 실제 평일을 사용한다. 휴장일이 취소된 경우에도 이전 연도표와 합치지 않는다.
+const KR_CLOSURES = new Set(Object.values(calendar.KR).flatMap(year => year.closed));
+const US_CLOSURES = new Set(Object.values(calendar.US).flatMap(year => year.closed));
+const US_EARLY_CLOSE = new Set(Object.values(calendar.US).flatMap(year => year.early));
 const KR_FIXED = new Set(['01-01', '03-01', '05-01', '05-05', '06-06', '08-15', '10-03', '10-09', '12-25']);
-const KR_LATE_OPEN = new Set(['2025-01-02', '2026-01-02', '2027-01-04']);
-const US_CLOSURES = new Set([
-  '2025-01-09', '2025-01-20', '2025-02-17', '2025-04-18', '2025-05-26', '2025-09-01', '2025-11-27',
-  '2026-01-19', '2026-02-16', '2026-04-03', '2026-05-25', '2026-07-03', '2026-09-07', '2026-11-26',
-  '2027-01-18', '2027-02-15', '2027-03-26', '2027-05-31', '2027-06-18',
-  '2027-07-05', '2027-09-06', '2027-11-25', '2027-12-24',
-  '2028-01-17', '2028-02-21', '2028-04-14', '2028-05-29', '2028-09-04', '2028-11-23',
-  '2029-01-15', '2029-02-19', '2029-03-30', '2029-05-28', '2029-09-03', '2029-11-22',
-]);
 const US_FIXED = new Set(['01-01', '06-19', '07-04', '12-25']);
-const US_EARLY_CLOSE = new Set([
-  '2025-07-03', '2025-11-28', '2025-12-24', '2026-11-27', '2026-12-24',
-  '2027-11-26', '2028-07-03', '2028-11-24', '2029-07-03', '2029-11-23', '2029-12-24',
-]);
 
 type EquityMarket = Exclude<MarketId, 'CRYPTO'>;
 
 function holiday(market: EquityMarket, p: WallParts): boolean {
   const date = dateStr(p.y, p.m, p.d);
+  // 주말 공휴일 표시는 유지한다. 연도표가 없는 해에는 고정일과 연말 규칙으로 보완한다.
+  if (p.dow !== 0 && p.dow !== 6 && Object.prototype.hasOwnProperty.call(calendar[market], p.y)) {
+    return (market === 'US' ? US_CLOSURES : KR_CLOSURES).has(date);
+  }
   const md = date.slice(5);
-  if (market === 'US') return US_FIXED.has(md) || US_CLOSURES.has(date);
+  if (market === 'US') return US_FIXED.has(md);
   // 12월 31일이 토·일이면 직전 금요일에 연말 휴장.
   const yearEnd = p.m === 12 && (p.d === 31 || (p.dow === 5 && p.d >= 29));
-  return yearEnd || KR_FIXED.has(md) || (p.y >= 2026 && md === '07-17') || KR_CLOSURES.has(date);
+  return yearEnd || KR_FIXED.has(md) || (p.y >= 2026 && md === '07-17');
 }
 
 /** 정규장 기준. 주말과 거래소 지정 휴장을 구분해 표시할 수 있게 한다. */
@@ -138,7 +119,16 @@ export function isMarketHoliday(market: EquityMarket, now: string | Date): boole
 
 function openMinute(market: EquityMarket, date: string): number {
   if (market === 'US') return 9 * 60 + 30;
-  return KR_LATE_OPEN.has(date) ? 10 * 60 : 9 * 60;
+  // KRX 휴장표에는 개장 시간이 없다. 연초 첫 거래일의 10시 개장 관행을 적용한다.
+  if (date.slice(5, 7) === '01') {
+    const year = Number(date.slice(0, 4));
+    for (let day = 1; day < Number(date.slice(8)); day++) {
+      const p = wallParts(Date.UTC(year, 0, day));
+      if (p.dow !== 0 && p.dow !== 6 && !holiday('KR', p)) return 9 * 60;
+    }
+    return 10 * 60;
+  }
+  return 9 * 60;
 }
 
 function closeMinute(market: EquityMarket, date: string): number {
