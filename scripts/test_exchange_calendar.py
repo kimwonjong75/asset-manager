@@ -22,6 +22,7 @@ def sample_nyse():
 
 
 @patch.dict(os.environ, {"GITHUB_OUTPUT": ""})
+@patch.object(ec.time, "sleep", new=lambda seconds: None)
 @patch("exchange_calendar.print", create=True, new=lambda *a, **k: None)
 class CalendarTest(unittest.TestCase):
     def setUp(self):
@@ -41,6 +42,15 @@ class CalendarTest(unittest.TestCase):
         self.assertEqual(len(parsed["closed"]), 9)
         self.assertIn("2028-04-14", parsed["closed"])
         self.assertEqual(parsed["early"], ["2028-07-03", "2028-11-24"])
+
+    @patch.object(ec.requests, "get")
+    def test_transient_nyse_outage(self, get):
+        response = requests.Response()
+        response.status_code = 200
+        response._content = sample_nyse().encode()
+        get.side_effect = [requests.Timeout(), response]
+        self.assertIn("2028", ec.nyse_years())
+        self.assertEqual(get.call_count, 2)
 
     def test_invalid_dates_and_missing_notice(self):
         for bad in ("2029-01-01", "2028-01-01", "2028-02-30"):

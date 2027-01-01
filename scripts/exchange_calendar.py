@@ -2,6 +2,7 @@
 import json
 import os
 import re
+import time
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
@@ -124,6 +125,20 @@ def seoul_year(year):
     return parse_krx(response.json(), year)
 
 
+def nyse_years():
+    headers = {"Accept": "text/html", "Accept-Language": "en-US",
+               "User-Agent": "AssetManagerCalendar/1.0 (+https://github.com/kimwonjong75/asset-manager)"}
+    for attempt in range(3):
+        try:
+            response = requests.get(NYSE, headers=headers, timeout=15)
+            response.raise_for_status()
+            return parse_nyse(response.content.decode("utf-8"))
+        except (requests.Timeout, requests.ConnectionError, requests.HTTPError) as exc:
+            if attempt == 2 or (exc.response is not None and exc.response.status_code not in (500, 502, 503, 504)):
+                raise
+            time.sleep(2 ** (attempt + 1))
+
+
 def refresh(calendar, today, use_seoul=False):
     year = today.year
     month = today.isoformat()[:7]
@@ -157,9 +172,7 @@ def refresh(calendar, today, use_seoul=False):
         confirmed["KR"] = month
 
     try:
-        response = requests.get(NYSE, timeout=15)
-        response.raise_for_status()
-        years = parse_nyse(response.content.decode("utf-8"))
+        years = nyse_years()
         # The exchange can roll to next year's table in December.
         if str(year) not in years and not (today.month == 12 and str(year + 1) in years):
             raise ValueError("NYSE stale table")
@@ -168,7 +181,8 @@ def refresh(calendar, today, use_seoul=False):
         confirmed["US"] = month
         print(f"NYSE verified {', '.join(years)}")
     except (requests.RequestException, ValueError, IndexError, KeyError, TypeError, etree.ParserError) as exc:
-        print(f"::warning::NYSE retained ({type(exc).__name__})")
+        reason = exc.response.status_code if isinstance(exc, requests.HTTPError) and exc.response is not None else type(exc).__name__
+        print(f"::warning::NYSE retained ({reason})")
 
     if os.getenv("GITHUB_OUTPUT"):
         with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
